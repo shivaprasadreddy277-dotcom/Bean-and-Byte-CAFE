@@ -1,0 +1,6 @@
+{
+  "name": "Bean & Byte",
+  "description": "Neighborhood specialty coffee shop storefront, live order tracker, and manager POS operations dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
