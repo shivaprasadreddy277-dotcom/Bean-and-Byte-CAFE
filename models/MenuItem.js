@@ -1,6 +1,6 @@
-import mongoose from 'mongoose';
+const mongoose = require('mongoose');
 
-export const MENU_CATEGORIES = [
+const MENU_CATEGORIES = [
   'Coffee & Beverages',
   'Tea & Hot Drinks',
   'Milkshakes & Juices',
@@ -60,5 +60,7 @@ menuItemSchema.virtual('imageUrl')
   .get(function getImageUrl() { return this.image; })
   .set(function setImageUrl(value) { this.image = value; });
 
-export const MenuItem =
+const MenuItem =
   mongoose.models.MenuItem || mongoose.model('MenuItem', menuItemSchema);
+
+module.exports = { MENU_CATEGORIES, MenuItem };

@@ -1,7 +1,7 @@
-import { validationResult } from 'express-validator';
-import { User } from '../models/User.js';
-import { signAuthToken } from '../utils/jwt.js';
-import { sendError, sendSuccess } from '../utils/response.js';
+const { validationResult } = require('express-validator');
+const { User } = require('../models/User');
+const { signAuthToken } = require('../utils/jwt');
+const { sendError, sendSuccess } = require('../utils/response');
 
 function handleValidation(req, res) {
   const errors = validationResult(req);
@@ -29,7 +29,7 @@ function sendAuthenticatedUser(res, status, user, message) {
   );
 }
 
-export async function register(req, res, next) {
+async function register(req, res, next) {
   if (!handleValidation(req, res)) return;
   try {
     const user = await User.create({
@@ -48,7 +48,7 @@ export async function register(req, res, next) {
   }
 }
 
-export async function login(req, res, next) {
+async function login(req, res, next) {
   if (!handleValidation(req, res)) return;
   try {
     const user = await User.findOne({ email: req.body.email.trim().toLowerCase() })
@@ -63,11 +63,11 @@ export async function login(req, res, next) {
   }
 }
 
-export function getMe(req, res) {
+function getMe(req, res) {
   sendSuccess(res, 200, { user: req.user }, 'Profile fetched.');
 }
 
-export async function getUsers(_req, res, next) {
+async function getUsers(_req, res, next) {
   try {
     const users = await User.find().select('-password').sort({ createdAt: -1 });
     sendSuccess(res, 200, users, 'Users retrieved successfully.');
@@ -75,3 +75,5 @@ export async function getUsers(_req, res, next) {
     next(error);
   }
 }
+
+module.exports = { register, login, getMe, getUsers };

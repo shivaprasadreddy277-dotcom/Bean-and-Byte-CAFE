@@ -1,11 +1,11 @@
-import crypto from 'node:crypto';
-import mongoose from 'mongoose';
-import { validationResult } from 'express-validator';
-import { MenuItem } from '../models/MenuItem.js';
-import { Order } from '../models/Order.js';
-import { PosTransaction } from '../models/PosTransaction.js';
-import { sendError, sendSuccess } from '../utils/response.js';
-import { calculateOrderPricing, OrderPricingError } from '../utils/orderPricing.js';
+const crypto = require('node:crypto');
+const mongoose = require('mongoose');
+const { validationResult } = require('express-validator');
+const { MenuItem } = require('../models/MenuItem');
+const { Order } = require('../models/Order');
+const { PosTransaction } = require('../models/PosTransaction');
+const { sendError, sendSuccess } = require('../utils/response');
+const { calculateOrderPricing, OrderPricingError } = require('../utils/orderPricing');
 
 const VALID_STATUSES = ['Pending', 'Confirmed', 'Preparing', 'Ready', 'Completed', 'Cancelled'];
 
@@ -20,7 +20,7 @@ function orderNumber() {
   return `BB-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 }
 
-export async function createOrder(req, res, next) {
+async function createOrder(req, res, next) {
   if (!handleValidation(req, res)) return;
   try {
     const requestedItems = req.body.items;
@@ -28,8 +28,12 @@ export async function createOrder(req, res, next) {
       sendError(res, 400, 'An order must contain between 1 and 30 menu items.');
       return;
     }
-    const ids = requestedItems.map((item) => String(item.menuItemId || item.drinkId || ''));
-    if (ids.some((id) => !mongoose.isValidObjectId(id))) {
+    const ids = requestedItems.map(function getMenuItemId(item) {
+      return String(item.menuItemId || item.drinkId || '');
+    });
+    if (ids.some(function isInvalidObjectId(id) {
+      return !mongoose.isValidObjectId(id);
+    })) {
       sendError(res, 400, 'Each order item must reference a valid menu item.');
       return;
     }
@@ -90,7 +94,7 @@ export async function createOrder(req, res, next) {
   }
 }
 
-export async function getMyOrders(req, res, next) {
+async function getMyOrders(req, res, next) {
   try {
     const orders = await Order.find({ customer: req.user.id }).sort({ createdAt: -1 });
     sendSuccess(res, 200, orders, 'Your orders retrieved successfully.');
@@ -99,7 +103,7 @@ export async function getMyOrders(req, res, next) {
   }
 }
 
-export async function getAllOrders(req, res, next) {
+async function getAllOrders(req, res, next) {
   try {
     const filter = {};
     if (req.query.status && req.query.status !== 'All') {
@@ -116,7 +120,7 @@ export async function getAllOrders(req, res, next) {
   }
 }
 
-export async function updateOrderStatus(req, res, next) {
+async function updateOrderStatus(req, res, next) {
   if (!handleValidation(req, res)) return;
   try {
     const order = await Order.findByIdAndUpdate(
@@ -133,3 +137,5 @@ export async function updateOrderStatus(req, res, next) {
     next(error);
   }
 }
+
+module.exports = { createOrder, getMyOrders, getAllOrders, updateOrderStatus };

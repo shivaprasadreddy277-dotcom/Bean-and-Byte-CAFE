@@ -1,9 +1,28 @@
-import 'dotenv/config';
-import mongoose from 'mongoose';
-import { MenuItem } from '../models/MenuItem.js';
-import { User } from '../models/User.js';
-import { connectDatabase, disconnectDatabase } from './db.js';
-import { getDemoManager, INITIAL_MENU_ITEMS } from './seedData.js';
+require('dotenv').config();
+const mongoose = require('mongoose');
+const { MenuItem } = require('./models/MenuItem');
+const { Order } = require('./models/Order');
+const { PosTransaction } = require('./models/PosTransaction');
+const { ShiftRecord } = require('./models/ShiftRecord');
+const { User } = require('./models/User');
+const { getDemoManager, INITIAL_MENU_ITEMS } = require('./data/seedData');
+const configureDns = require('./utils/configureDns');
+
+async function connectSeedDatabase() {
+  const uri = process.env.MONGODB_URI && process.env.MONGODB_URI.trim();
+  if (!uri) {
+    throw new Error('MONGODB_URI is required. Configure MongoDB Atlas before seeding.');
+  }
+
+  configureDns();
+  await mongoose.connect(uri, {
+    serverSelectionTimeoutMS: Number(process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS) || 10000,
+  });
+  const models = [User, MenuItem, Order, PosTransaction, ShiftRecord];
+  await Promise.all(models.map(function createModelIndexes(model) {
+    return model.createIndexes();
+  }));
+}
 
 const LEGACY_CATEGORY_MAP = {
   Espresso: 'Coffee & Beverages',
@@ -19,7 +38,8 @@ async function migrateLegacyDrinks() {
   if (!legacyDrinks.length) return 0;
 
   await MenuItem.insertMany(
-    legacyDrinks.map((drink) => ({
+    legacyDrinks.map(function convertLegacyDrink(drink) {
+      return {
       name: drink.name,
       description: drink.description,
       category: LEGACY_CATEGORY_MAP[drink.category] || 'Coffee & Beverages',
@@ -30,7 +50,8 @@ async function migrateLegacyDrinks() {
       isIced: Boolean(drink.isIced),
       tastingNotes: drink.tastingNotes || '',
       sizeOz: drink.sizeOz || 12,
-    })),
+      };
+    }),
     { ordered: false }
   );
   return legacyDrinks.length;
@@ -85,17 +106,19 @@ async function migrateLegacyOrders() {
 }
 
 async function runSeed() {
-  await connectDatabase();
+  await connectSeedDatabase();
   const migratedCount = await migrateLegacyDrinks();
   const migratedOrders = await migrateLegacyOrders();
   const result = await MenuItem.bulkWrite(
-    INITIAL_MENU_ITEMS.map((item) => ({
-      updateOne: {
-        filter: { name: item.name },
-        update: { $setOnInsert: item },
-        upsert: true,
-      },
-    }))
+    INITIAL_MENU_ITEMS.map(function createUpsertOperation(item) {
+      return {
+        updateOne: {
+          filter: { name: item.name },
+          update: { $setOnInsert: item },
+          upsert: true,
+        },
+      };
+    })
   );
 
   const managerData = getDemoManager();
@@ -111,8 +134,10 @@ async function runSeed() {
 }
 
 runSeed()
-  .catch((error) => {
+  .catch(function reportSeedError(error) {
     console.error('[Seed] Failed:', error.message);
     process.exitCode = 1;
   })
-  .finally(disconnectDatabase);
+  .finally(function closeSeedDatabase() {
+    return mongoose.disconnect();
+  });

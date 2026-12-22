@@ -1,11 +1,11 @@
-import { validationResult } from 'express-validator';
-import { MenuItem } from '../models/MenuItem.js';
-import {
+const { validationResult } = require('express-validator');
+const { MenuItem } = require('../models/MenuItem');
+const {
   escapeRegex,
   isSafeImageUrl,
   sendError,
   sendSuccess,
-} from '../utils/response.js';
+} = require('../utils/response');
 
 function handleValidation(req, res) {
   const errors = validationResult(req);
@@ -38,7 +38,7 @@ function getMenuPayload(body) {
   return payload;
 }
 
-export async function getDrinks(req, res, next) {
+async function getDrinks(req, res, next) {
   if (!handleValidation(req, res)) return;
   try {
     const filter = {};
@@ -69,7 +69,7 @@ export async function getDrinks(req, res, next) {
   }
 }
 
-export async function getDrinkById(req, res, next) {
+async function getDrinkById(req, res, next) {
   if (!handleValidation(req, res)) return;
   try {
     const item = await MenuItem.findById(req.params.id);
@@ -83,7 +83,7 @@ export async function getDrinkById(req, res, next) {
   }
 }
 
-export async function createDrink(req, res, next) {
+async function createDrink(req, res, next) {
   if (!handleValidation(req, res)) return;
   try {
     const payload = getMenuPayload(req.body);
@@ -98,7 +98,7 @@ export async function createDrink(req, res, next) {
   }
 }
 
-export async function updateDrink(req, res, next) {
+async function updateDrink(req, res, next) {
   if (!handleValidation(req, res)) return;
   try {
     const updates = getMenuPayload(req.body);
@@ -120,7 +120,7 @@ export async function updateDrink(req, res, next) {
   }
 }
 
-export async function deleteDrink(req, res, next) {
+async function deleteDrink(req, res, next) {
   if (!handleValidation(req, res)) return;
   try {
     const item = await MenuItem.findByIdAndDelete(req.params.id);
@@ -133,3 +133,5 @@ export async function deleteDrink(req, res, next) {
     next(error);
   }
 }
+
+module.exports = { getDrinks, getDrinkById, createDrink, updateDrink, deleteDrink };

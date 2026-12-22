@@ -19,20 +19,25 @@ Bean & Byte is a responsive café ordering and management application. Customers
 - Node.js, Express and `express-validator`
 - MongoDB Atlas with Mongoose (the only application database)
 - JWT authentication and bcryptjs password hashing
+- CommonJS modules in the Node.js backend; the React/Vite frontend keeps its standard ES-module imports.
 
 ## Project structure
 
 ```text
+server.js          Express setup and the required MongoDB connection
+seed.js            Standalone MongoDB menu and manager seed script
 controllers/       Authentication, menu, order and reporting logic
 middleware/        JWT authorization, request logging and error handling
 models/            User, MenuItem, Order, PosTransaction and ShiftRecord
 routes/            Auth, menu, order, manager and report endpoints
 src/               React storefront, cart, order tracking and manager dashboard
-utils/db.js        Required MongoDB connection and index setup
-utils/seed.js      Idempotent café menu seed and legacy Mongo document migration
+data/seedData.js   Sample café menu and optional manager account data
+utils/             Reusable JWT, response and order-pricing helpers
 postman/           Importable collection and environment
 reports/           Reserved for report outputs
 ```
+
+Backend files use `require()` and `module.exports`, with traditional `function` callbacks. The frontend remains unchanged and uses Vite's normal module loading.
 
 ## MongoDB and environment setup
 
@@ -51,9 +56,10 @@ reports/           Reserved for report outputs
    ```
 
 5. To provision a manager account, set `DEMO_MANAGER_NAME`, `DEMO_MANAGER_EMAIL`, and a strong `DEMO_MANAGER_PASSWORD` in `.env`. The seed script creates that manager only when the email is not already present. Customer accounts are created through registration.
-6. Optionally set `SALES_TAX_RATE` as a decimal fraction (for example `0.05` for 5%). The default is zero.
+6. If Node.js reports `querySrv ETIMEOUT`, you can set `MONGO_DNS_SERVERS=8.8.8.8` (or a DNS resolver allowed on your network). This changes DNS servers for the Node.js process; leave it blank to use the system default.
+7. Optionally set `SALES_TAX_RATE` as a decimal fraction (for example `0.05` for 5%). The default is zero.
 
-Never commit `.env`, MongoDB credentials, or a real JWT secret. The server requires both MongoDB and a JWT secret; it reports a connection error instead of switching storage.
+Never commit `.env`, MongoDB credentials, or a real JWT secret. `server.js` validates the JWT secret, connects to MongoDB, and creates model indexes before opening the HTTP port. If the connection fails, the server prints the error and does not start. The standalone seed command also connects to MongoDB and exits with an error if it cannot connect.
 
 ## Install, seed and run
 
@@ -63,7 +69,7 @@ npm run seed
 npm run dev
 ```
 
-The seed command adds 23 realistic menu items across all seven categories, without deleting existing menu entries or users. It can migrate existing MongoDB `drinks` and `orders` documents to the café models. It does not create fixed demo credentials.
+The seed command runs `seed.js`, adding 23 realistic menu items across all seven categories without deleting existing menu entries or users. It can migrate existing MongoDB `drinks` and `orders` documents to the café models. It does not create fixed demo credentials.
 
 Open `http://localhost:3000`. Useful scripts:
 
@@ -125,4 +131,4 @@ The collection includes demo payment selection only; it does not connect to a pa
 
 ## Build and verification
 
-`npm run lint` checks JavaScript syntax for the server, models, middleware, controllers and routes. `npm test` runs focused server-side order pricing tests. `npm run build` creates the Vite production bundle. API/database workflows can be exercised with the included Postman collection when a reachable MongoDB Atlas URI and configured manager credentials are available.
+`npm run lint` checks JavaScript syntax for the CommonJS server, models, middleware, controllers, routes, seed scripts, tests and Vite configuration. `npm test` runs focused server-side order pricing tests. `npm run build` creates the Vite production bundle. API/database workflows can be exercised with the included Postman collection when a reachable MongoDB Atlas URI and configured manager credentials are available.

@@ -1,6 +1,6 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { calculateOrderPricing, OrderPricingError } from '../utils/orderPricing.js';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { calculateOrderPricing, OrderPricingError } = require('../utils/orderPricing');
 
 const menuItem = {
   _id: 'menu-1',
@@ -18,7 +18,7 @@ const menuItem = {
   ],
 };
 
-test('prices from the MongoDB menu item and ignores client-supplied prices', () => {
+test('prices from the MongoDB menu item and ignores client-supplied prices', function testCatalogPricing() {
   const result = calculateOrderPricing(
     [{
       menuItemId: 'menu-1',
@@ -43,26 +43,32 @@ test('prices from the MongoDB menu item and ignores client-supplied prices', () 
   ]);
 });
 
-test('rejects unavailable products and invalid customization choices', () => {
+test('rejects unavailable products and invalid customization choices', function testInvalidProducts() {
   assert.throws(
-    () => calculateOrderPricing(
+    function calculateUnavailableProduct() {
+      calculateOrderPricing(
       [{ menuItemId: 'menu-1', quantity: 1 }],
       [{ ...menuItem, isAvailable: false }]
-    ),
+      );
+    },
     OrderPricingError
   );
   assert.throws(
-    () => calculateOrderPricing(
+    function calculateInvalidCustomization() {
+      calculateOrderPricing(
       [{ menuItemId: 'menu-1', quantity: 1, customizations: { milk: 'Gold Milk' } }],
       [menuItem]
-    ),
+      );
+    },
     /Invalid milk selection/
   );
 });
 
-test('rejects quantities outside the accepted range', () => {
+test('rejects quantities outside the accepted range', function testQuantityRange() {
   assert.throws(
-    () => calculateOrderPricing([{ menuItemId: 'menu-1', quantity: 0 }], [menuItem]),
+    function calculateInvalidQuantity() {
+      calculateOrderPricing([{ menuItemId: 'menu-1', quantity: 0 }], [menuItem]);
+    },
     /quantity must be between 1 and 20/
   );
 });

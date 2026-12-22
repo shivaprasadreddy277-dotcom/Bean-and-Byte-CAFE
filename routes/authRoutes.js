@@ -1,9 +1,14 @@
-import { Router } from 'express';
-import { body } from 'express-validator';
-import { getMe, getUsers, login, register } from '../controllers/authController.js';
-import { checkRole, verifyToken } from '../middleware/auth.js';
+const express = require('express');
+const { body } = require('express-validator');
+const {
+  getMe,
+  getUsers,
+  login,
+  register,
+} = require('../controllers/authController');
+const { checkRole, verifyToken } = require('../middleware/auth');
 
-const router = Router();
+const router = express.Router();
 
 router.post(
   '/register',
@@ -29,4 +34,4 @@ router.post(
 router.get('/me', verifyToken, getMe);
 router.get('/users', verifyToken, checkRole('manager'), getUsers);
 
-export default router;
+module.exports = router;

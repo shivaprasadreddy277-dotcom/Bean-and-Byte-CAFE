@@ -1,4 +1,4 @@
-export function sendSuccess(res, statusCode, data, message = 'OK') {
+function sendSuccess(res, statusCode, data, message = 'OK') {
   res.status(statusCode).json({
     success: true,
     data,
@@ -6,7 +6,7 @@ export function sendSuccess(res, statusCode, data, message = 'OK') {
   });
 }
 
-export function sendError(res, statusCode, message, errors) {
+function sendError(res, statusCode, message, errors) {
   const body = {
     success: false,
     data: null,
@@ -18,7 +18,7 @@ export function sendError(res, statusCode, message, errors) {
   res.status(statusCode).json(body);
 }
 
-export function isSafeImageUrl(url) {
+function isSafeImageUrl(url) {
   if (!url || url.trim() === '') return true;
   const trimmed = url.trim();
   if (trimmed.startsWith('/')) {
@@ -32,11 +32,11 @@ export function isSafeImageUrl(url) {
   }
 }
 
-export function escapeRegex(input) {
+function escapeRegex(input) {
   return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export function formatINR(amount) {
+function formatINR(amount) {
   const num = Number(amount) || 0;
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -45,3 +45,5 @@ export function formatINR(amount) {
     maximumFractionDigits: 2,
   }).format(num);
 }
+
+module.exports = { sendSuccess, sendError, isSafeImageUrl, escapeRegex, formatINR };

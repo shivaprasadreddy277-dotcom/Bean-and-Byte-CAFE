@@ -1,7 +1,7 @@
-import { verifyAuthToken } from '../utils/jwt.js';
-import { sendError } from '../utils/response.js';
+const { verifyAuthToken } = require('../utils/jwt');
+const { sendError } = require('../utils/response');
 
-export function verifyToken(req, res, next) {
+function verifyToken(req, res, next) {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
     sendError(res, 401, 'Authentication required. Please provide a Bearer token.');
@@ -22,8 +22,8 @@ export function verifyToken(req, res, next) {
   }
 }
 
-export function checkRole(...allowedRoles) {
-  return (req, res, next) => {
+function checkRole(...allowedRoles) {
+  return function roleCheck(req, res, next) {
     if (!req.user) {
       sendError(res, 401, 'Authentication required.');
       return;
@@ -35,3 +35,5 @@ export function checkRole(...allowedRoles) {
     next();
   };
 }
+
+module.exports = { verifyToken, checkRole };

@@ -2,16 +2,16 @@
   "name": "bean-and-byte-cafe",
   "private": true,
   "version": "0.0.0",
-  "type": "module",
+  "type": "commonjs",
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "seed": "node utils/seed.js",
+    "seed": "node seed.js",
     "build": "node ./node_modules/vite/bin/vite.js build",
     "preview": "node ./node_modules/vite/bin/vite.js preview",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "test": "node --test",
-    "lint": "node --check server.js && node --check utils/db.js && node --check utils/jwt.js && node --check utils/orderPricing.js && node --check utils/response.js && node --check utils/seed.js && node --check utils/seedData.js && node --check controllers/authController.js && node --check controllers/drinksController.js && node --check controllers/ordersController.js && node --check controllers/reportsController.js && node --check routes/authRoutes.js && node --check routes/drinkRoutes.js && node --check routes/orderRoutes.js && node --check routes/reportRoutes.js && node --check routes/managerRoutes.js && node --check middleware/auth.js && node --check middleware/logger.js && node --check middleware/errorHandler.js && node --check models/User.js && node --check models/MenuItem.js && node --check models/Order.js && node --check models/PosTransaction.js && node --check models/ShiftRecord.js && node --check tests/orderPricing.test.js && node --check vite.config.js"
+    "lint": "node --check server.js && node --check seed.js && node --check data/seedData.js && node --check utils/configureDns.js && node --check utils/jwt.js && node --check utils/orderPricing.js && node --check utils/response.js && node --check controllers/authController.js && node --check controllers/drinksController.js && node --check controllers/ordersController.js && node --check controllers/reportsController.js && node --check routes/authRoutes.js && node --check routes/drinkRoutes.js && node --check routes/orderRoutes.js && node --check routes/reportRoutes.js && node --check routes/managerRoutes.js && node --check middleware/auth.js && node --check middleware/logger.js && node --check middleware/errorHandler.js && node --check models/User.js && node --check models/MenuItem.js && node --check models/Order.js && node --check models/PosTransaction.js && node --check models/ShiftRecord.js && node --check tests/orderPricing.test.js && node --check vite.config.js"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

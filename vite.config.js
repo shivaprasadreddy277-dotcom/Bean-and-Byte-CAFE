@@ -1,39 +1,29 @@
-import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import { defineConfig } from 'vite';
+const tailwindcss = require('@tailwindcss/vite').default;
+const react = require('@vitejs/plugin-react').default;
+const fs = require('node:fs');
+const path = require('node:path');
+const { defineConfig } = require('vite');
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-export default defineConfig(() => {
+module.exports = defineConfig(function configureVite() {
   return {
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
-        closeBundle(error) {
-          if (error) {
-            return;
-          }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
-          const distAssets = path.resolve(distDir, 'src/assets');
-          if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
+        closeBundle: function copySourceAssets(error) {
+          if (error) return;
+
+          const distDirectory = path.resolve(__dirname, 'dist');
+          const sourceAssets = path.resolve(__dirname, 'src/assets');
+          const outputAssets = path.resolve(distDirectory, 'src/assets');
+          if (fs.existsSync(distDirectory) && fs.existsSync(sourceAssets)) {
+            fs.cpSync(sourceAssets, outputAssets, { recursive: true, force: true });
           }
         },
       },
     ],
-    // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
-    // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
     },
@@ -44,10 +34,7 @@ export default defineConfig(() => {
       },
     },
     server: {
-      // HMR can be disabled with DISABLE_HMR for environments that need static files.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };

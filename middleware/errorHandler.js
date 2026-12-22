@@ -1,6 +1,6 @@
-import { sendError } from '../utils/response.js';
+const { sendError } = require('../utils/response');
 
-export function errorHandler(err, _req, res, _next) {
+function errorHandler(err, _req, res, _next) {
   // Always log full stack server-side only
   console.error('[Server Error]', err.stack ?? err.message);
 
@@ -8,7 +8,9 @@ export function errorHandler(err, _req, res, _next) {
   if (err.name === 'ValidationError') {
     const details = err.errors
       ? Object.values(err.errors)
-          .map((e) => e.message)
+          .map(function getMessage(error) {
+            return error.message;
+          })
           .filter(Boolean)
           .join('; ')
       : err.message;
@@ -58,3 +60,5 @@ export function errorHandler(err, _req, res, _next) {
 
   sendError(res, statusCode, clientMessage);
 }
+
+module.exports = { errorHandler };

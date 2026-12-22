@@ -1,11 +1,11 @@
-import { Transform, Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import zlib from 'node:zlib';
-import { validationResult } from 'express-validator';
-import { Order } from '../models/Order.js';
-import { PosTransaction } from '../models/PosTransaction.js';
-import { ShiftRecord } from '../models/ShiftRecord.js';
-import { sendError, sendSuccess } from '../utils/response.js';
+const { Transform, Readable } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
+const zlib = require('node:zlib');
+const { validationResult } = require('express-validator');
+const { Order } = require('../models/Order');
+const { PosTransaction } = require('../models/PosTransaction');
+const { ShiftRecord } = require('../models/ShiftRecord');
+const { sendError, sendSuccess } = require('../utils/response');
 
 function dayStart() {
   const date = new Date();
@@ -48,7 +48,7 @@ function formatShift(record) {
   };
 }
 
-export async function getDashboardSummary(_req, res, next) {
+async function getDashboardSummary(_req, res, next) {
   try {
     const today = dayStart();
     const [
@@ -81,7 +81,10 @@ export async function getDashboardSummary(_req, res, next) {
     ]);
 
     const statuses = ['Pending', 'Confirmed', 'Preparing', 'Ready', 'Completed', 'Cancelled'];
-    const statusCounts = Object.fromEntries(statuses.map((status) => [status, 0]));
+    const statusCounts = {};
+    statuses.forEach(function initializeStatusCount(status) {
+      statusCounts[status] = 0;
+    });
     for (const row of statusRows) statusCounts[row._id] = row.count;
 
     const transactionByDate = await PosTransaction.aggregate([
@@ -101,8 +104,10 @@ export async function getDashboardSummary(_req, res, next) {
         card: { $sum: { $cond: [{ $ne: ['$paymentMethod', 'Cash'] }, '$amount', 0] } },
       } },
     ]);
-    const totalsByDate = new Map(transactionByDate.map((row) => [row._id, row]));
-    const shiftSummaries = shifts.map((shift) => {
+    const totalsByDate = new Map(transactionByDate.map(function getDateEntry(row) {
+      return [row._id, row];
+    }));
+    const shiftSummaries = shifts.map(function createShiftSummary(shift) {
       const totals = totalsByDate.get(shift.shiftDate) || {};
       return {
         shift_id: String(shift._id),
@@ -114,7 +119,9 @@ export async function getDashboardSummary(_req, res, next) {
         total_revenue: Number((totals.total || 0).toFixed(2)),
       };
     });
-    const activeShift = shifts.find((shift) => shift.status === 'Open');
+    const activeShift = shifts.find(function isOpenShift(shift) {
+      return shift.status === 'Open';
+    });
     const dailySales = todayCompleted[0] || { sales: 0, count: 0 };
     const totalSales = await Order.aggregate([
       { $match: { status: 'Completed' } },
@@ -131,25 +138,29 @@ export async function getDashboardSummary(_req, res, next) {
       completedOrders,
       activeQueue: pendingOrders + statusCounts.Ready,
       statusCounts,
-      popularItems: popularItems.map((item) => ({
-        name: item._id,
-        quantity: item.quantity,
-        sales: Number(item.sales.toFixed(2)),
-      })),
+      popularItems: popularItems.map(function formatPopularItem(item) {
+        return {
+          name: item._id,
+          quantity: item.quantity,
+          sales: Number(item.sales.toFixed(2)),
+        };
+      }),
       activeShift: {
         shiftId: activeShift ? String(activeShift._id) : null,
         shiftDate: activeShift?.shiftDate || new Date().toISOString().slice(0, 10),
         baristaName: activeShift?.managerName || 'No open shift',
       },
       shiftSummaries,
-      recentTransactions: recentTransactions.map((transaction) => ({
-        ...transaction,
-        transaction_id: String(transaction._id),
-        order_ref: transaction.orderNumber,
-        customer_name: transaction.customerName,
-        payment_method: transaction.paymentMethod,
-        recorded_at: transaction.createdAt,
-      })),
+      recentTransactions: recentTransactions.map(function formatTransaction(transaction) {
+        return {
+          ...transaction,
+          transaction_id: String(transaction._id),
+          order_ref: transaction.orderNumber,
+          customer_name: transaction.customerName,
+          payment_method: transaction.paymentMethod,
+          recorded_at: transaction.createdAt,
+        };
+      }),
       currency: 'INR',
       dataMode: 'MongoDB',
     }, 'Dashboard summary fetched.');
@@ -158,7 +169,7 @@ export async function getDashboardSummary(_req, res, next) {
   }
 }
 
-export async function listShiftLogs(_req, res, next) {
+async function listShiftLogs(_req, res, next) {
   try {
     const shifts = await ShiftRecord.find().sort({ createdAt: -1 }).limit(25);
     sendSuccess(res, 200, shifts.map(formatShift), 'Shift records retrieved.');
@@ -167,7 +178,7 @@ export async function listShiftLogs(_req, res, next) {
   }
 }
 
-export async function saveShiftLog(req, res, next) {
+async function saveShiftLog(req, res, next) {
   if (!validateRequest(req, res)) return;
   try {
     const body = req.body ?? {};
@@ -189,7 +200,7 @@ export async function saveShiftLog(req, res, next) {
   }
 }
 
-export async function createShift(req, res, next) {
+async function createShift(req, res, next) {
   if (!validateRequest(req, res)) return;
   try {
     const body = req.body ?? {};
@@ -211,7 +222,7 @@ export async function createShift(req, res, next) {
   }
 }
 
-export async function closeShift(req, res, next) {
+async function closeShift(req, res, next) {
   if (!validateRequest(req, res)) return;
   try {
     const body = req.body ?? {};
@@ -234,7 +245,7 @@ export async function closeShift(req, res, next) {
   }
 }
 
-export async function exportSalesGzip(_req, res, next) {
+async function exportSalesGzip(_req, res, next) {
   res.setHeader('Content-Type', 'application/gzip');
   res.setHeader('Content-Disposition', 'attachment; filename="bean-and-byte-sales.csv.gz"');
   const source = Readable.from((async function* salesRows() {
@@ -244,9 +255,13 @@ export async function exportSalesGzip(_req, res, next) {
       .lean()
       .cursor();
     for await (const order of cursor) {
-      const itemCount = order.items.reduce((count, item) => count + item.quantity, 0);
+      const itemCount = order.items.reduce(function addQuantity(count, item) {
+        return count + item.quantity;
+      }, 0);
       const summary = order.items
-        .map((item) => `${item.quantity}x ${item.productName}`)
+        .map(function formatItem(item) {
+          return `${item.quantity}x ${item.productName}`;
+        })
         .join(' | ');
       yield [
         order.orderNumber,
@@ -275,3 +290,12 @@ export async function exportSalesGzip(_req, res, next) {
     else if (!res.destroyed) res.destroy(error);
   }
 }
+
+module.exports = {
+  getDashboardSummary,
+  listShiftLogs,
+  saveShiftLog,
+  createShift,
+  closeShift,
+  exportSalesGzip,
+};

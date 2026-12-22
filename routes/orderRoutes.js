@@ -1,14 +1,14 @@
-import { Router } from 'express';
-import { body, param } from 'express-validator';
-import {
+const express = require('express');
+const { body, param } = require('express-validator');
+const {
   createOrder,
   getAllOrders,
   getMyOrders,
   updateOrderStatus,
-} from '../controllers/ordersController.js';
-import { checkRole, verifyToken } from '../middleware/auth.js';
+} = require('../controllers/ordersController');
+const { checkRole, verifyToken } = require('../middleware/auth');
 
-const router = Router();
+const router = express.Router();
 
 const VALID_STATUSES = ['Pending', 'Confirmed', 'Preparing', 'Ready', 'Completed', 'Cancelled'];
 
@@ -45,4 +45,4 @@ router.put(
   updateOrderStatus
 );
 
-export default router;
+module.exports = router;

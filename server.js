@@ -1,26 +1,32 @@
-import 'dotenv/config';
-import fs from 'node:fs';
-import path from 'node:path';
-import express from 'express';
-import { errorHandler } from './middleware/errorHandler.js';
-import { requestLogger } from './middleware/logger.js';
-import authRoutes from './routes/authRoutes.js';
-import drinkRoutes from './routes/drinkRoutes.js';
-import orderRoutes from './routes/orderRoutes.js';
-import reportRoutes from './routes/reportRoutes.js';
-import managerRoutes from './routes/managerRoutes.js';
-import { connectDatabase, disconnectDatabase, isDatabaseReady } from './utils/db.js';
-import { validateJwtSecret } from './utils/jwt.js';
-import { sendError } from './utils/response.js';
+require('dotenv').config();
+const fs = require('node:fs');
+const path = require('node:path');
+const express = require('express');
+const mongoose = require('mongoose');
+const { MenuItem } = require('./models/MenuItem');
+const { Order } = require('./models/Order');
+const { PosTransaction } = require('./models/PosTransaction');
+const { ShiftRecord } = require('./models/ShiftRecord');
+const { User } = require('./models/User');
+const configureDns = require('./utils/configureDns');
+const { errorHandler } = require('./middleware/errorHandler');
+const { requestLogger } = require('./middleware/logger');
+const authRoutes = require('./routes/authRoutes');
+const drinkRoutes = require('./routes/drinkRoutes');
+const orderRoutes = require('./routes/orderRoutes');
+const reportRoutes = require('./routes/reportRoutes');
+const managerRoutes = require('./routes/managerRoutes');
+const { validateJwtSecret } = require('./utils/jwt');
+const { sendError } = require('./utils/response');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+const models = [User, MenuItem, Order, PosTransaction, ShiftRecord];
 
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '1mb' }));
 app.use(requestLogger);
 
-// RESTful API routers
 app.use('/api/auth', authRoutes);
 app.use('/api/menu', drinkRoutes);
 app.use('/api/drinks', drinkRoutes);
@@ -28,8 +34,8 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/manager', managerRoutes);
 app.use('/api/reports', reportRoutes);
 
-app.get('/api/health', (_req, res) => {
-  if (!isDatabaseReady()) {
+app.get('/api/health', function healthCheck(_req, res) {
+  if (mongoose.connection.readyState !== 1) {
     sendError(res, 503, 'MongoDB is unavailable.');
     return;
   }
@@ -40,73 +46,89 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-// Unknown API routes return structured 404 JSON
-app.use('/api', (_req, res) => {
+app.use('/api', function handleUnknownApiRoute(_req, res) {
   sendError(res, 404, 'API endpoint not found.');
 });
 
-export async function startServer() {
-  validateJwtSecret();
-  await connectDatabase();
-  return new Promise((resolve, reject) => {
-    const isProd = process.env.NODE_ENV === 'production';
-    const distDir = path.resolve(process.cwd(), 'dist');
+async function connectDatabase() {
+  const uri = process.env.MONGODB_URI && process.env.MONGODB_URI.trim();
+  if (!uri) {
+    throw new Error('MONGODB_URI is required. Configure MongoDB Atlas before starting the server.');
+  }
 
-    if (!isProd) {
-      import('vite')
-        .then(({ createServer: createViteServer }) =>
-          createViteServer({
-            server: { middlewareMode: true },
-            appType: 'spa',
-          })
-        )
-        .then((vite) => {
-          app.use(vite.middlewares);
-          listen();
-        })
-        .catch(reject);
-    } else {
-      if (fs.existsSync(distDir)) {
-        app.use(express.static(distDir));
-        app.get('*', (_req, res) => {
-          res.sendFile(path.join(distDir, 'index.html'));
-        });
-      }
-      listen();
+  try {
+    configureDns();
+    await mongoose.connect(uri, {
+      serverSelectionTimeoutMS: Number(process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS) || 10000,
+    });
+    await Promise.all(models.map(function createModelIndexes(model) {
+      return model.createIndexes();
+    }));
+    console.log('[DB] Connected to MongoDB.');
+  } catch (error) {
+    try {
+      await mongoose.disconnect();
+    } catch (disconnectError) {
+      console.error('[DB] Could not close failed MongoDB connection:', disconnectError.message);
     }
-
-    function listen() {
-      app.use(errorHandler);
-
-      let listening = false;
-      const server = app.listen(PORT, '0.0.0.0', () => {
-        listening = true;
-        console.log(`Bean & Byte server listening on http://localhost:${PORT}`);
-        resolve(server);
-      });
-      server.on('error', (err) => {
-        if (listening) {
-          console.error('Bean & Byte server error:', err);
-        } else {
-          reject(err);
-        }
-      });
-    }
-  });
+    throw new Error(`MongoDB connection failed: ${error.message}`, { cause: error });
+  }
 }
 
-startServer()
-  .catch(async (err) => {
-    console.error('Failed to start Bean & Byte server:', err.message);
+async function disconnectDatabase() {
+  await mongoose.disconnect();
+}
+
+async function startServer() {
+  validateJwtSecret();
+  await connectDatabase();
+
+  const isProduction = process.env.NODE_ENV === 'production';
+  const distDirectory = path.resolve(process.cwd(), 'dist');
+
+  if (!isProduction) {
+    const vite = require('vite');
+    const viteServer = await vite.createServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(viteServer.middlewares);
+  } else if (fs.existsSync(distDirectory)) {
+    app.use(express.static(distDirectory));
+    app.get('*', function serveApp(_req, res) {
+      res.sendFile(path.join(distDirectory, 'index.html'));
+    });
+  }
+
+  app.use(errorHandler);
+
+  const server = await new Promise(function waitForServer(resolve, reject) {
+    const httpServer = app.listen(PORT, '0.0.0.0', function onListening() {
+      console.log(`Bean & Byte server listening on http://localhost:${PORT}`);
+      resolve(httpServer);
+    });
+    httpServer.on('error', reject);
+  });
+
+  return server;
+}
+
+if (require.main === module) {
+  startServer().catch(async function handleStartupError(error) {
+    console.error('Failed to start Bean & Byte server:', error.message);
     await disconnectDatabase();
     process.exitCode = 1;
   });
 
-process.once('SIGINT', async () => {
-  await disconnectDatabase();
-  process.exit(0);
-});
-process.once('SIGTERM', async () => {
-  await disconnectDatabase();
-  process.exit(0);
-});
+  process.once('SIGINT', async function handleSigint() {
+    await disconnectDatabase();
+    process.exit(0);
+  });
+
+  process.once('SIGTERM', async function handleSigterm() {
+    await disconnectDatabase();
+    process.exit(0);
+  });
+}
+
+module.exports = { app, startServer, connectDatabase, disconnectDatabase };

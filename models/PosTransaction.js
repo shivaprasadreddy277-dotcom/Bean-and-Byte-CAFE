@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+const mongoose = require('mongoose');
 
 const posTransactionSchema = new mongoose.Schema(
   {
@@ -24,6 +24,8 @@ const posTransactionSchema = new mongoose.Schema(
 
 posTransactionSchema.index({ createdAt: -1 });
 
-export const PosTransaction =
+const PosTransaction =
   mongoose.models.PosTransaction ||
   mongoose.model('PosTransaction', posTransactionSchema);
+
+module.exports = { PosTransaction };

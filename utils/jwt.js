@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+const jwt = require('jsonwebtoken');
 
 function getJwtSecret() {
   const envSecret = process.env.JWT_SECRET?.trim();
@@ -8,15 +8,15 @@ function getJwtSecret() {
   return envSecret;
 }
 
-export function validateJwtSecret() {
+function validateJwtSecret() {
   getJwtSecret();
 }
 
-export function signAuthToken(payload) {
+function signAuthToken(payload) {
   return jwt.sign(payload, getJwtSecret(), { expiresIn: '24h' });
 }
 
-export function verifyAuthToken(token) {
+function verifyAuthToken(token) {
   const decoded = jwt.verify(token, getJwtSecret());
   if (typeof decoded === 'string' || !decoded || typeof decoded.id !== 'string') {
     throw new Error('Invalid token payload');
@@ -28,3 +28,5 @@ export function verifyAuthToken(token) {
     email: typeof decoded.email === 'string' ? decoded.email : '',
   };
 }
+
+module.exports = { validateJwtSecret, signAuthToken, verifyAuthToken };

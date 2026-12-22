@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+const mongoose = require('mongoose');
 
 const shiftRecordSchema = new mongoose.Schema(
   {
@@ -7,7 +7,9 @@ const shiftRecordSchema = new mongoose.Schema(
     shiftDate: {
       type: String,
       required: true,
-      default: () => new Date().toISOString().slice(0, 10),
+      default: function getShiftDate() {
+        return new Date().toISOString().slice(0, 10);
+      },
       match: /^\d{4}-\d{2}-\d{2}$/,
       index: true,
     },
@@ -23,5 +25,7 @@ const shiftRecordSchema = new mongoose.Schema(
 
 shiftRecordSchema.index({ shiftDate: -1, createdAt: -1 });
 
-export const ShiftRecord =
+const ShiftRecord =
   mongoose.models.ShiftRecord || mongoose.model('ShiftRecord', shiftRecordSchema);
+
+module.exports = { ShiftRecord };

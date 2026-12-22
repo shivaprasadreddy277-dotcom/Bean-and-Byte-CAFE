@@ -1,16 +1,16 @@
-import { Router } from 'express';
-import { body, param, query } from 'express-validator';
-import { MENU_CATEGORIES } from '../models/MenuItem.js';
-import {
+const express = require('express');
+const { body, param, query } = require('express-validator');
+const { MENU_CATEGORIES } = require('../models/MenuItem');
+const {
   createDrink,
   deleteDrink,
   getDrinkById,
   getDrinks,
   updateDrink,
-} from '../controllers/drinksController.js';
-import { checkRole, verifyToken } from '../middleware/auth.js';
+} = require('../controllers/drinksController');
+const { checkRole, verifyToken } = require('../middleware/auth');
 
-const router = Router();
+const router = express.Router();
 
 const validateItem = [
   body('name').trim().isLength({ min: 2, max: 80 }).withMessage('Name must be 2 to 80 characters.'),
@@ -68,4 +68,4 @@ router.delete('/:id', verifyToken, checkRole('manager'), [
   param('id').isMongoId().withMessage('Invalid menu item ID.'),
 ], deleteDrink);
 
-export default router;
+module.exports = router;

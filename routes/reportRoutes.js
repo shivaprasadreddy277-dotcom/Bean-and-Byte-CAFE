@@ -1,14 +1,14 @@
-import { Router } from 'express';
-import { body } from 'express-validator';
-import {
+const express = require('express');
+const { body } = require('express-validator');
+const {
   exportSalesGzip,
   getDashboardSummary,
   listShiftLogs,
   saveShiftLog,
-} from '../controllers/reportsController.js';
-import { checkRole, verifyToken } from '../middleware/auth.js';
+} = require('../controllers/reportsController');
+const { checkRole, verifyToken } = require('../middleware/auth');
 
-const router = Router();
+const router = express.Router();
 const manager = [verifyToken, checkRole('manager')];
 
 router.get('/summary', ...manager, getDashboardSummary);
@@ -21,4 +21,4 @@ router.post('/shift-log', ...manager, [
 ], saveShiftLog);
 router.get('/export', ...manager, exportSalesGzip);
 
-export default router;
+module.exports = router;

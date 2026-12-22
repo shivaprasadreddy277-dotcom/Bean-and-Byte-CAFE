@@ -15,18 +15,20 @@ const beverageCustomizations = [
   { name: 'Syrup', options: ['Vanilla', 'Cardamom', 'Honey', 'Brown Sugar'], price: 45 },
 ];
 
-const menuItem = (name, description, category, price, image, tags = [], customizations) => ({
-  name,
-  description,
-  category,
-  price,
-  image,
-  tags,
-  isAvailable: true,
-  customizations: customizations ?? (category === 'Coffee & Beverages' ? beverageCustomizations : []),
-});
+function menuItem(name, description, category, price, image, tags = [], customizations) {
+  return {
+    name,
+    description,
+    category,
+    price,
+    image,
+    tags,
+    isAvailable: true,
+    customizations: customizations ?? (category === 'Coffee & Beverages' ? beverageCustomizations : []),
+  };
+}
 
-export const INITIAL_MENU_ITEMS = [
+const INITIAL_MENU_ITEMS = [
   menuItem('Velvet Cortado', 'A balanced double espresso finished with silky steamed milk.', 'Coffee & Beverages', 220, '/src/assets/images/drink_cortado_1797751229130.jpg', ['Signature'], [{ name: 'Milk', options: ['Whole', 'Oat', 'Almond'], price: 40 }]),
   menuItem('Cardamom Flat White', 'Double espresso with velvety milk and fragrant green cardamom.', 'Coffee & Beverages', 260, '/src/assets/images/drink_flat_white_1797751230324.jpg', ['Bestseller']),
   menuItem('Nitro Barrel Cold Brew', 'Eighteen-hour steeped coffee served chilled and smooth.', 'Coffee & Beverages', 290, '/src/assets/images/drink_cold_brew_1797751230071.jpg', ['Cold brew']),
@@ -52,7 +54,7 @@ export const INITIAL_MENU_ITEMS = [
   menuItem('Lemon Olive Oil Cake', 'Tender citrus cake finished with a light lemon glaze.', 'Cakes & Desserts', 220, 'https://images.unsplash.com/photo-1519869325930-281384150729?w=900'),
 ];
 
-export function getDemoManager() {
+function getDemoManager() {
   const { DEMO_MANAGER_EMAIL: email, DEMO_MANAGER_PASSWORD: password } = process.env;
   if (!email || !password) return null;
   return {
@@ -62,3 +64,5 @@ export function getDemoManager() {
     role: 'manager',
   };
 }
+
+module.exports = { INITIAL_MENU_ITEMS, getDemoManager };

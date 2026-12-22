@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "d75b6d02-fbd2-41ac-96ad-b5d7649d8061",
     "name": "Bean & Byte Café",
-    "description": "Customer and manager API checks for the MongoDB-backed Bean & Byte Café application. Select the matching environment first.",
+    "description": "Customer and manager API checks for the MongoDB-backed Bean & Byte Café application. The Express backend uses CommonJS. Select the matching environment first.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [

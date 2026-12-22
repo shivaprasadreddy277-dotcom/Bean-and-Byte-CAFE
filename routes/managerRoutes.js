@@ -1,19 +1,19 @@
-import { Router } from 'express';
-import { body, param } from 'express-validator';
-import {
+const express = require('express');
+const { body, param } = require('express-validator');
+const {
   closeShift,
   createShift,
   exportSalesGzip,
   getDashboardSummary,
   listShiftLogs,
-} from '../controllers/reportsController.js';
-import {
+} = require('../controllers/reportsController');
+const {
   getAllOrders,
   updateOrderStatus,
-} from '../controllers/ordersController.js';
-import { checkRole, verifyToken } from '../middleware/auth.js';
+} = require('../controllers/ordersController');
+const { checkRole, verifyToken } = require('../middleware/auth');
 
-const router = Router();
+const router = express.Router();
 const manager = [verifyToken, checkRole('manager')];
 const statuses = ['Pending', 'Confirmed', 'Preparing', 'Ready', 'Completed', 'Cancelled'];
 
@@ -35,4 +35,4 @@ router.patch('/shifts/:id/close', ...manager, [
 ], closeShift);
 router.get('/sales/export', ...manager, exportSalesGzip);
 
-export default router;
+module.exports = router;

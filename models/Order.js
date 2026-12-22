@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+const mongoose = require('mongoose');
 
 const orderItemSchema = new mongoose.Schema(
   {
@@ -27,7 +27,9 @@ const orderSchema = new mongoose.Schema(
     items: {
       type: [orderItemSchema],
       validate: {
-        validator: (items) => Array.isArray(items) && items.length > 0,
+        validator: function hasOrderItems(items) {
+          return Array.isArray(items) && items.length > 0;
+        },
         message: 'An order must contain at least one menu item.',
       },
     },
@@ -58,4 +60,6 @@ orderSchema.virtual('totalPrice')
   .set(function setTotalPrice(value) { this.totalAmount = value; });
 orderSchema.virtual('user').get(function getUser() { return this.customer; });
 
-export const Order = mongoose.models.Order || mongoose.model('Order', orderSchema);
+const Order = mongoose.models.Order || mongoose.model('Order', orderSchema);
+
+module.exports = { Order };
