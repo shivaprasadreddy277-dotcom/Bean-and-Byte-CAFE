@@ -1,13 +1,15 @@
 import { RefreshCw } from 'lucide-react';
 import { formatINR } from '../constants.js';
 
-const STEPS = ['Pending', 'Brewing', 'Ready', 'Completed'];
+const STEPS = ['Pending', 'Confirmed', 'Preparing', 'Ready', 'Completed'];
 
 const STATUS_STYLE = {
   Pending: 'bg-[#FEF3C7] text-[#92400E]',
-  Brewing: 'bg-[#DBEAFE] text-[#1E40AF]',
+  Confirmed: 'bg-[#DBEAFE] text-[#1E40AF]',
+  Preparing: 'bg-[#DBEAFE] text-[#1E40AF]',
   Ready: 'bg-[#DCFCE7] text-[#166534]',
   Completed: 'bg-[#F4F4F5] text-[#3F3F46]',
+  Cancelled: 'bg-[#FEE2E2] text-[#991B1B]',
 };
 
 export function OrderTracker({
@@ -23,7 +25,7 @@ export function OrderTracker({
       <section className="mx-auto max-w-4xl px-6 py-20 text-center">
         <h2 className="font-display text-3xl font-medium text-[#1C1917]">Track your order</h2>
         <p className="mx-auto mt-3 max-w-md text-base text-[#57534E]">
-          Sign in to follow your drink live from the counter queue through brewing and pickup.
+          Sign in to follow your café order through preparation and pickup.
         </p>
         <div className="mt-7 flex items-center justify-center gap-3">
           <button
@@ -124,7 +126,12 @@ export function OrderTracker({
                 </div>
 
                 {/* Accessible Status Stepper */}
-                <div className="mt-6 grid grid-cols-4 gap-3" aria-label={`Order status: ${order.status}`}>
+                {order.status === 'Cancelled' ? (
+                  <p className="mt-5 rounded-lg bg-[#FEF2F2] px-3 py-2 text-sm text-[#991B1B]">
+                    This order was cancelled.
+                  </p>
+                ) : (
+                <div className="mt-6 grid grid-cols-5 gap-3" aria-label={`Order status: ${order.status}`}>
                   {STEPS.map((step, idx) => {
                     const reached = idx <= currentIdx;
                     return (
@@ -149,20 +156,27 @@ export function OrderTracker({
                     );
                   })}
                 </div>
+                )}
 
-                {/* Itemized Drinks */}
+                <p className="mt-4 text-xs text-[#57534E]">
+                  Payment: {order.paymentMethod} · {order.paymentStatus}
+                </p>
+
+                {/* Itemized café products */}
                 <ul className="mt-5 divide-y divide-[#E5E2DC] border-t border-[#E5E2DC] pt-3">
                   {order.items.map((item, idx) => {
-                    const mods = [
-                      item.customizations.milk,
-                      ...(item.customizations.extraShot ? ['Extra shot'] : []),
-                      ...item.customizations.syrups,
-                    ].join(' · ');
+                    const mods = Array.isArray(item.customizations)
+                      ? item.customizations.join(' · ')
+                      : [
+                          item.customizations?.milk,
+                          ...(item.customizations?.extraShot ? ['Extra shot'] : []),
+                          ...(item.customizations?.syrups ?? []),
+                        ].filter(Boolean).join(' · ');
                     return (
-                      <li key={`${item.drink}-${idx}`} className="flex items-start justify-between gap-4 py-2.5 text-sm">
+                      <li key={`${item.menuItem ?? item.drink}-${idx}`} className="flex items-start justify-between gap-4 py-2.5 text-sm">
                         <div>
                           <span className="font-medium text-[#1C1917]">
-                            {item.quantity}x {item.name}
+                            {item.quantity}x {item.productName ?? item.name}
                           </span>
                           <p className="mt-0.5 text-xs text-[#57534E]">{mods}</p>
                         </div>

@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "bean-and-byte-cafe",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -7,17 +7,16 @@
     "dev": "node server.js",
     "start": "node server.js",
     "seed": "node utils/seed.js",
-    "build": "vite build",
-    "preview": "vite preview",
-    "clean": "rm -rf dist",
-    "lint": "node --check server.js && node --check utils/db.js && node --check utils/sqlite.js && node --check utils/memoryStore.js && node --check utils/jwt.js && node --check utils/response.js && node --check utils/seed.js && node --check utils/seedData.js && node --check controllers/authController.js && node --check controllers/drinksController.js && node --check controllers/ordersController.js && node --check controllers/reportsController.js && node --check routes/authRoutes.js && node --check routes/drinkRoutes.js && node --check routes/orderRoutes.js && node --check routes/reportRoutes.js && node --check middleware/auth.js && node --check middleware/logger.js && node --check middleware/errorHandler.js && node --check models/User.js && node --check models/Drink.js && node --check models/Order.js && node --check vite.config.js"
+    "build": "node ./node_modules/vite/bin/vite.js build",
+    "preview": "node ./node_modules/vite/bin/vite.js preview",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "test": "node --test",
+    "lint": "node --check server.js && node --check utils/db.js && node --check utils/jwt.js && node --check utils/orderPricing.js && node --check utils/response.js && node --check utils/seed.js && node --check utils/seedData.js && node --check controllers/authController.js && node --check controllers/drinksController.js && node --check controllers/ordersController.js && node --check controllers/reportsController.js && node --check routes/authRoutes.js && node --check routes/drinkRoutes.js && node --check routes/orderRoutes.js && node --check routes/reportRoutes.js && node --check routes/managerRoutes.js && node --check middleware/auth.js && node --check middleware/logger.js && node --check middleware/errorHandler.js && node --check models/User.js && node --check models/MenuItem.js && node --check models/Order.js && node --check models/PosTransaction.js && node --check models/ShiftRecord.js && node --check tests/orderPricing.test.js && node --check vite.config.js"
   },
   "dependencies": {
-    "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/sqlite3": "^3.1.11",
     "@vitejs/plugin-react": "^6.1.1",
     "bcryptjs": "^3.0.3",
     "dotenv": "^17.2.3",
@@ -28,7 +27,6 @@
     "mongoose": "^9.13.6",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "sqlite3": "^6.0.1",
     "vite": "^8.3.0"
   },
   "devDependencies": {
@@ -36,7 +34,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",

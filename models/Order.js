@@ -2,40 +2,13 @@ import mongoose from 'mongoose';
 
 const orderItemSchema = new mongoose.Schema(
   {
-    drink: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Drink',
-      required: true,
-    },
-    name: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-    quantity: {
-      type: Number,
-      required: true,
-      min: [1, 'Quantity must be at least 1'],
-      max: [20, 'Maximum 20 of a single item per order'],
-    },
-    unitPrice: {
-      type: Number,
-      required: true,
-      min: [0, 'Unit price cannot be negative'],
-    },
+    menuItem: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem', required: true },
+    productName: { type: String, required: true, trim: true, maxlength: 80 },
+    unitPrice: { type: Number, required: true, min: 0 },
+    quantity: { type: Number, required: true, min: 1, max: 20 },
     customizations: {
-      milk: {
-        type: String,
-        default: 'Whole Milk',
-      },
-      extraShot: {
-        type: Boolean,
-        default: false,
-      },
-      syrups: {
-        type: [String],
-        default: [],
-      },
+      type: [{ type: String, trim: true, maxlength: 60 }],
+      default: [],
     },
   },
   { _id: false }
@@ -43,50 +16,46 @@ const orderItemSchema = new mongoose.Schema(
 
 const orderSchema = new mongoose.Schema(
   {
-    orderNumber: {
-      type: String,
-      required: true,
-      unique: true,
-    },
-    user: {
+    orderNumber: { type: String, required: true, unique: true, index: true },
+    customer: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       required: true,
+      index: true,
     },
-    customerName: {
-      type: String,
-      required: true,
-      trim: true,
-    },
+    customerName: { type: String, required: true, trim: true, maxlength: 80 },
     items: {
       type: [orderItemSchema],
       validate: {
-        validator: (arr) => Array.isArray(arr) && arr.length > 0,
-        message: 'Order must contain at least one item',
+        validator: (items) => Array.isArray(items) && items.length > 0,
+        message: 'An order must contain at least one menu item.',
       },
     },
-    totalPrice: {
-      type: Number,
+    subtotal: { type: Number, required: true, min: 0 },
+    tax: { type: Number, required: true, min: 0, default: 0 },
+    totalAmount: { type: Number, required: true, min: 0 },
+    paymentMethod: { type: String, required: true, enum: ['Cash', 'Card', 'UPI'] },
+    paymentStatus: {
+      type: String,
       required: true,
-      min: [0, 'Total price cannot be negative'],
+      enum: ['Unpaid', 'Demo - not processed'],
+      default: 'Demo - not processed',
     },
     status: {
       type: String,
-      enum: {
-        values: ['Pending', 'Brewing', 'Ready', 'Completed'],
-        message: 'Invalid order status',
-      },
+      enum: ['Pending', 'Confirmed', 'Preparing', 'Ready', 'Completed', 'Cancelled'],
       default: 'Pending',
+      index: true,
     },
-    notes: {
-      type: String,
-      default: '',
-      maxlength: [200, 'Notes must be under 200 characters'],
-    },
+    notes: { type: String, trim: true, default: '', maxlength: 200 },
   },
-  {
-    timestamps: true,
-  }
+  { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );
+
+orderSchema.index({ customer: 1, createdAt: -1 });
+orderSchema.virtual('totalPrice')
+  .get(function getTotalPrice() { return this.totalAmount; })
+  .set(function setTotalPrice(value) { this.totalAmount = value; });
+orderSchema.virtual('user').get(function getUser() { return this.customer; });
 
 export const Order = mongoose.models.Order || mongoose.model('Order', orderSchema);

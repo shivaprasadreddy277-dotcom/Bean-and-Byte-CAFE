@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { body, param, query } from 'express-validator';
+import { MENU_CATEGORIES } from '../models/MenuItem.js';
 import {
   createDrink,
   deleteDrink,
@@ -11,78 +12,60 @@ import { checkRole, verifyToken } from '../middleware/auth.js';
 
 const router = Router();
 
-const VALID_CATEGORIES = ['Espresso', 'Cold Coffee', 'Pour-Over', 'Tea & Matcha', 'Seasonal'];
-const VALID_SORTS = ['price', '-price', 'name', '-name'];
+const validateItem = [
+  body('name').trim().isLength({ min: 2, max: 80 }).withMessage('Name must be 2 to 80 characters.'),
+  body('description').trim().isLength({ min: 5, max: 500 }).withMessage('Description must be 5 to 500 characters.'),
+  body('category').isIn(MENU_CATEGORIES).withMessage('Choose a valid café category.'),
+  body('price').isFloat({ min: 1, max: 100000 }).withMessage('Price must be at least ₹1.'),
+  body('image').optional().isString().isLength({ max: 1000 }),
+  body('imageUrl').optional().isString().isLength({ max: 1000 }),
+  body('customizations').optional().isArray({ max: 20 }),
+  body('isAvailable').optional().isBoolean(),
+  body('inStock').optional().isBoolean(),
+  body('tags').optional().isArray({ max: 20 }),
+];
 
-// Public catalog endpoints
 router.get(
   '/',
   [
-    query('isIced').optional().isIn(['true', 'false']).withMessage('isIced must be true or false.'),
-    query('category')
-      .optional()
-      .isIn(['All', ...VALID_CATEGORIES])
-      .withMessage('Invalid category filter.'),
-    query('sort').optional().isIn(VALID_SORTS).withMessage('Invalid sort parameter.'),
+    query('category').optional().isIn(['All', ...MENU_CATEGORIES]),
+    query('isIced').optional().isIn(['true', 'false']),
+    query('available').optional().isIn(['true', 'false']),
+    query('sort').optional().isIn(['price', '-price', 'name', '-name']),
     query('search').optional().isString().isLength({ max: 100 }),
   ],
   getDrinks
 );
-
-router.get(
-  '/:id',
-  [param('id').isString().trim().notEmpty().withMessage('Drink ID is required.')],
-  getDrinkById
-);
-
-// Manager-only menu management (strictly using PUT for updates)
-router.post(
-  '/',
-  verifyToken,
-  checkRole('manager'),
-  [
-    body('name').trim().isLength({ min: 2, max: 80 }).withMessage('Name must be 2 to 80 characters.'),
-    body('description')
-      .trim()
-      .isLength({ min: 5, max: 320 })
-      .withMessage('Description must be 5 to 320 characters.'),
-    body('category').isIn(VALID_CATEGORIES).withMessage('Please select a valid category.'),
-    body('price')
-      .isFloat({ min: 20, max: 10000 })
-      .withMessage('Price must be between ₹20 and ₹10,000.'),
-    body('isIced').optional().isBoolean().withMessage('isIced must be a boolean.'),
-    body('inStock').optional().isBoolean().withMessage('inStock must be a boolean.'),
-    body('sizeOz').optional().isFloat({ min: 2, max: 32 }),
-  ],
-  createDrink
-);
-
-router.put(
-  '/:id',
-  verifyToken,
-  checkRole('manager'),
-  [
-    param('id').isString().trim().notEmpty().withMessage('Drink ID is required.'),
-    body('name').optional().trim().isLength({ min: 2, max: 80 }),
-    body('description').optional().trim().isLength({ min: 5, max: 320 }),
-    body('category').optional().isIn(VALID_CATEGORIES),
-    body('price')
-      .optional()
-      .isFloat({ min: 20, max: 10000 })
-      .withMessage('Price must be between ₹20 and ₹10,000.'),
-    body('isIced').optional().isBoolean(),
-    body('inStock').optional().isBoolean(),
-    body('sizeOz').optional().isFloat({ min: 2, max: 32 }),
-  ],
-  updateDrink
-);
-
-router.delete(
-  '/:id',
-  verifyToken,
-  checkRole('manager'),
-  [param('id').isString().trim().notEmpty().withMessage('Drink ID is required.')],
-  deleteDrink
-);
+router.get('/:id', [param('id').isMongoId().withMessage('Invalid menu item ID.')], getDrinkById);
+router.post('/', verifyToken, checkRole('manager'), validateItem, createDrink);
+router.put('/:id', verifyToken, checkRole('manager'), [
+  param('id').isMongoId().withMessage('Invalid menu item ID.'),
+  body().isObject().withMessage('Request body must be an object.'),
+  body('name').optional().trim().isLength({ min: 2, max: 80 }),
+  body('description').optional().trim().isLength({ min: 5, max: 500 }),
+  body('category').optional().isIn(MENU_CATEGORIES),
+  body('price').optional().isFloat({ min: 1, max: 100000 }),
+  body('isAvailable').optional().isBoolean(),
+  body('inStock').optional().isBoolean(),
+  body('image').optional().isString().isLength({ max: 1000 }),
+  body('imageUrl').optional().isString().isLength({ max: 1000 }),
+  body('customizations').optional().isArray({ max: 20 }),
+], updateDrink);
+router.patch('/:id', verifyToken, checkRole('manager'), [
+  param('id').isMongoId().withMessage('Invalid menu item ID.'),
+  body().isObject(),
+  body('name').optional().trim().isLength({ min: 2, max: 80 }),
+  body('description').optional().trim().isLength({ min: 5, max: 500 }),
+  body('category').optional().isIn(MENU_CATEGORIES),
+  body('price').optional().isFloat({ min: 1, max: 100000 }),
+  body('isAvailable').optional().isBoolean(),
+  body('inStock').optional().isBoolean(),
+  body('image').optional().isString().isLength({ max: 1000 }),
+  body('imageUrl').optional().isString().isLength({ max: 1000 }),
+  body('customizations').optional().isArray({ max: 20 }),
+], updateDrink);
+router.delete('/:id', verifyToken, checkRole('manager'), [
+  param('id').isMongoId().withMessage('Invalid menu item ID.'),
+], deleteDrink);
 
 export default router;

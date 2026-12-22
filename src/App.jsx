@@ -169,7 +169,7 @@ export default function App() {
     const unitPrice = calculateUnitPrice(drink.price, {
       ...customizations,
       syrups: sortedSyrups,
-    });
+    }, drink.customizations ?? []);
 
     setCart((prev) => {
       const idx = prev.findIndex((item) => item.key === key);
@@ -197,7 +197,9 @@ export default function App() {
 
   const handleQuickAdd = (drink) => {
     addToCart(drink, 1, {
-      milk: drink.category === 'Pour-Over' || drink.category === 'Cold Coffee' ? 'No Milk' : 'Whole Milk',
+      milk: drink.customizations?.some((option) => option.name === 'Milk')
+        ? drink.customizations.find((option) => option.name === 'Milk').options[0]
+        : 'Whole Milk',
       extraShot: false,
       syrups: [],
     });
@@ -400,11 +402,11 @@ export default function App() {
                     Neighborhood Roastery · Maple &amp; Fourth
                   </p>
                   <h1 className="mt-3 font-display text-[clamp(2.5rem,4.4vw,3.6rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[#1C1917] text-balance">
-                    Small-batch coffee, poured calm and unhurried.
+                    A neighborhood café for good food, thoughtful coffee, and slower mornings.
                   </h1>
                   <p className="mt-5 max-w-[44ch] text-base leading-relaxed text-[#57534E]">
-                    Single-origin espresso, slow-steeped cold brew, and whisked Uji matcha crafted
-                    to order for pickup at our walnut counter.
+                    From carefully made coffee and tea to fresh sandwiches, pizza, snacks, and
+                    desserts, there is something for every visit.
                   </p>
                   <div className="mt-8 flex flex-wrap items-center gap-4">
                     <button
@@ -467,7 +469,7 @@ export default function App() {
                   <div>
                     <h2 className="font-display text-3xl font-medium text-[#1C1917]">The Menu</h2>
                     <p className="mt-1 text-sm text-[#57534E]">
-                      All prices in Indian Rupees (INR). Customize milk, shots, and house syrups.
+                      Café favorites made fresh. Prices are in Indian Rupees (INR).
                     </p>
                   </div>
                   <p className="font-mono text-xs tabular-nums text-[#78716C]">
@@ -524,8 +526,8 @@ export default function App() {
                         type="search"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search drinks..."
-                        aria-label="Search coffee menu"
+                        placeholder="Search the café menu..."
+                        aria-label="Search menu items"
                         className="w-full rounded-lg border border-[#E5E2DC] bg-[#FFFFFF] py-1.5 pl-9 pr-3 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#6B4226] focus:outline-none focus:ring-2 focus:ring-[#6B4226]/20"
                       />
                     </div>
@@ -564,7 +566,7 @@ export default function App() {
                 </div>
               ) : drinks.length === 0 ? (
                 <div className="mt-8 rounded-xl border border-[#E5E2DC] bg-[#FFFFFF] px-6 py-16 text-center">
-                  <p className="font-display text-xl text-[#1C1917]">No drinks match your search</p>
+                  <p className="font-display text-xl text-[#1C1917]">No menu items match your search</p>
                   <p className="mt-1.5 text-sm text-[#57534E]">
                     Try clearing your search term or selecting a different category.
                   </p>
@@ -601,8 +603,6 @@ export default function App() {
                         {/* Clean unboxed metadata (zero-pill discipline) */}
                         <p className="text-xs text-[#57534E]">
                           {drink.category}
-                          <span aria-hidden="true"> · </span>
-                          {drink.isIced ? 'Iced' : 'Hot'}
                           {!drink.inStock && (
                             <>
                               <span aria-hidden="true"> · </span>
@@ -619,7 +619,7 @@ export default function App() {
                           {drink.description}
                         </p>
 
-                        {drink.tags.length > 0 && (
+                        {drink.tags?.length > 0 && (
                           <p className="mt-2.5 text-xs text-[#78716C]">
                             {drink.tags.slice(0, 2).join(' · ')}
                           </p>
@@ -666,8 +666,8 @@ export default function App() {
                 <div className="space-y-4 text-sm leading-relaxed text-[#57534E] md:col-span-7">
                   <p>
                     We keep a focused seasonal menu so every shot is dialed fresh each morning.
-                    Our house syrups—cardamom, brown butter maple, and smoked vanilla—are simmered
-                    in small pans right behind the bar.
+                    Our menu brings together carefully prepared drinks, comforting café meals,
+                    and desserts made for sharing.
                   </p>
                   <p className="text-xs text-[#78716C]">
                     418 Maple Street · Free pickup orders ready in 5 to 8 minutes · Manager portal
@@ -715,7 +715,7 @@ export default function App() {
             <span aria-hidden="true">·</span>
             <span>Daily 7 AM – 6 PM</span>
           </div>
-          <p>© {new Date().getFullYear()} Bean &amp; Byte Coffee Shop · Prices in INR (₹)</p>
+          <p>© {new Date().getFullYear()} Bean &amp; Byte Café · Prices in INR (₹)</p>
         </div>
       </footer>
 

@@ -47,7 +47,7 @@ export function CartDrawer({
             <h2 className="font-display text-xl font-medium text-[#1C1917]">Your Bag</h2>
             <p className="text-xs text-[#57534E]">
               <span className="font-mono tabular-nums">{itemCount}</span>{' '}
-              {itemCount === 1 ? 'drink' : 'drinks'} selected for pickup
+              {itemCount === 1 ? 'item' : 'items'} selected for pickup
             </p>
           </div>
           <button
@@ -65,7 +65,7 @@ export function CartDrawer({
             <div className="flex h-full flex-col items-center justify-center text-center">
               <p className="font-display text-lg text-[#1C1917]">Your bag is empty</p>
               <p className="mt-1.5 max-w-xs text-sm text-[#57534E]">
-                Explore the menu to customize an espresso drink, cold brew, or seasonal pour.
+                Explore the café menu and add your favorites to the bag.
               </p>
               <button
                 type="button"
@@ -140,9 +140,9 @@ export function CartDrawer({
         {items.length > 0 && (
           <div className="space-y-4 border-t border-[#E5E2DC] bg-[#FAF9F7] px-6 py-5">
             <div>
-              <p className="text-xs font-medium text-[#57534E]">Payment method</p>
+              <p className="text-xs font-medium text-[#57534E]">Payment method (demo only)</p>
               <div className="mt-2 grid grid-cols-3 gap-2">
-                {['Card', 'Cash', 'Mobile'].map((method) => (
+                {['Card', 'Cash', 'UPI'].map((method) => (
                   <button
                     key={method}
                     type="button"
@@ -153,10 +153,13 @@ export function CartDrawer({
                         : 'border-[#E5E2DC] bg-transparent text-[#57534E] hover:border-[#78716C]'
                     }`}
                   >
-                    {method === 'Mobile' ? 'UPI / Mobile' : method}
+                    {method}
                   </button>
                 ))}
               </div>
+              <p className="mt-2 text-[11px] text-[#78716C]">
+                This records your selection only. No real payment is processed.
+              </p>
             </div>
 
             <div>

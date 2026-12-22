@@ -68,12 +68,12 @@ export const api = {
       qs.set('sort', params.sort);
     }
     const query = qs.toString();
-    request(`/api/drinks${query ? `?${query}` : ''}`, {}, callback);
+    request(`/api/menu${query ? `?${query}` : ''}`, {}, callback);
   },
 
   createDrink(token, drink, callback) {
     request(
-      '/api/drinks',
+      '/api/menu',
       {
         method: 'POST',
         token,
@@ -86,7 +86,7 @@ export const api = {
   // Uses PUT strictly (never PATCH)
   updateDrink(token, id, updates, callback) {
     request(
-      `/api/drinks/${encodeURIComponent(id)}`,
+      `/api/menu/${encodeURIComponent(id)}`,
       {
         method: 'PUT',
         token,
@@ -98,7 +98,7 @@ export const api = {
 
   deleteDrink(token, id, callback) {
     request(
-      `/api/drinks/${encodeURIComponent(id)}`,
+      `/api/menu/${encodeURIComponent(id)}`,
       {
         method: 'DELETE',
         token,
@@ -133,7 +133,7 @@ export const api = {
   fetchAllOrders(token, status, callback) {
     const query = status && status !== 'All' ? `?status=${encodeURIComponent(status)}` : '';
     request(
-      `/api/orders${query}`,
+      `/api/manager/orders${query}`,
       {
         method: 'GET',
         token,
@@ -145,7 +145,7 @@ export const api = {
   // Uses PUT strictly (never PATCH)
   updateOrderStatus(token, orderId, status, callback) {
     request(
-      `/api/orders/${encodeURIComponent(orderId)}/status`,
+      `/api/manager/orders/${encodeURIComponent(orderId)}/status`,
       {
         method: 'PUT',
         token,
@@ -157,7 +157,7 @@ export const api = {
 
   fetchDashboardSummary(token, callback) {
     request(
-      '/api/reports/summary',
+      '/api/manager/summary',
       {
         method: 'GET',
         token,
@@ -168,7 +168,7 @@ export const api = {
 
   fetchShiftLogs(token, callback) {
     request(
-      '/api/reports/shift-logs',
+      '/api/manager/shifts',
       {
         method: 'GET',
         token,
@@ -188,10 +188,22 @@ export const api = {
     );
   },
 
+  startShift(token, payload = {}, callback) {
+    request('/api/manager/shifts', { method: 'POST', token, body: payload }, callback);
+  },
+
+  closeShift(token, id, payload = {}, callback) {
+    request(
+      `/api/manager/shifts/${encodeURIComponent(id)}/close`,
+      { method: 'PATCH', token, body: payload },
+      callback
+    );
+  },
+
   downloadSalesGzip(token, callback) {
     Promise.resolve()
       .then(() =>
-        fetch('/api/reports/export', {
+        fetch('/api/manager/sales/export', {
           method: 'GET',
           headers: {
             Authorization: `Bearer ${token}`,

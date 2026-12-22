@@ -11,8 +11,8 @@ router.post(
     body('name').trim().isLength({ min: 2, max: 80 }).withMessage('Name must be 2 to 80 characters.'),
     body('email').trim().isEmail().withMessage('Please enter a valid email address.'),
     body('password')
-      .isLength({ min: 6, max: 128 })
-      .withMessage('Password must be at least 6 characters long.'),
+      .isLength({ min: 8, max: 128 })
+      .withMessage('Password must be at least 8 characters long.'),
   ],
   register
 );

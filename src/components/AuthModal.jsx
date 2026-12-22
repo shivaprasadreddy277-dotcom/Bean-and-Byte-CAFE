@@ -18,18 +18,6 @@ export function AuthModal({
 
   if (!isOpen) return null;
 
-  const fillDemo = (role) => {
-    setMode('login');
-    setError('');
-    if (role === 'customer') {
-      setEmail('maya@beanandbyte.local');
-      setPassword('Password123!');
-    } else {
-      setEmail('admin@beanandbyte.local');
-      setPassword('Password123!');
-    }
-  };
-
   const handleSubmit = (e) => {
     e.preventDefault();
     setError('');
@@ -74,7 +62,7 @@ export function AuthModal({
               {contextMessage ??
                 (mode === 'login'
                   ? 'Track live orders or manage the cafe counter.'
-                  : 'Order ahead and follow your drink from grind to pour.')}
+                  : 'Create an account to order from the café menu and track your pickup.')}
             </p>
           </div>
           <button
@@ -119,33 +107,6 @@ export function AuthModal({
           </button>
         </div>
 
-        {/* Demo Quick-Fill */}
-        <div className="mt-5 border-y border-[#E5E2DC] py-3">
-          <p className="text-xs font-medium text-[#57534E]">Demo quick-fill</p>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => fillDemo('customer')}
-              className="rounded-lg border border-[#E5E2DC] bg-[#FAF9F7] px-3 py-2 text-left text-xs transition-colors hover:border-[#6B4226] hover:bg-[#F2F0EC]"
-            >
-              <span className="block font-semibold text-[#1C1917]">Customer</span>
-              <span className="block truncate font-mono text-[11px] text-[#57534E]">
-                maya@beanandbyte.local
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemo('manager')}
-              className="rounded-lg border border-[#E5E2DC] bg-[#FAF9F7] px-3 py-2 text-left text-xs transition-colors hover:border-[#6B4226] hover:bg-[#F2F0EC]"
-            >
-              <span className="block font-semibold text-[#1C1917]">Manager</span>
-              <span className="block truncate font-mono text-[11px] text-[#57534E]">
-                admin@beanandbyte.local
-              </span>
-            </button>
-          </div>
-        </div>
-
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {mode === 'register' && (
             <div>
@@ -188,10 +149,10 @@ export function AuthModal({
               id="auth-password"
               type="password"
               required
-              minLength={6}
+              minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 6 characters"
+              placeholder="At least 8 characters"
               className="mt-1.5 w-full rounded-lg border border-[#E5E2DC] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#6B4226] focus:outline-none focus:ring-2 focus:ring-[#6B4226]/20"
             />
           </div>

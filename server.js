@@ -8,7 +8,9 @@ import authRoutes from './routes/authRoutes.js';
 import drinkRoutes from './routes/drinkRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
-import { connectDatabases } from './utils/db.js';
+import managerRoutes from './routes/managerRoutes.js';
+import { connectDatabase, disconnectDatabase, isDatabaseReady } from './utils/db.js';
+import { validateJwtSecret } from './utils/jwt.js';
 import { sendError } from './utils/response.js';
 
 const app = express();
@@ -20,14 +22,20 @@ app.use(requestLogger);
 
 // RESTful API routers
 app.use('/api/auth', authRoutes);
+app.use('/api/menu', drinkRoutes);
 app.use('/api/drinks', drinkRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/manager', managerRoutes);
 app.use('/api/reports', reportRoutes);
 
 app.get('/api/health', (_req, res) => {
+  if (!isDatabaseReady()) {
+    sendError(res, 503, 'MongoDB is unavailable.');
+    return;
+  }
   res.json({
     success: true,
-    data: { status: 'healthy', currency: 'INR' },
+    data: { status: 'healthy', database: 'MongoDB', currency: 'INR' },
     message: 'Bean & Byte API is running.',
   });
 });
@@ -37,13 +45,10 @@ app.use('/api', (_req, res) => {
   sendError(res, 404, 'API endpoint not found.');
 });
 
-function startServer(callback) {
-  connectDatabases((databaseErr) => {
-    if (databaseErr) {
-      callback(databaseErr);
-      return;
-    }
-
+export async function startServer() {
+  validateJwtSecret();
+  await connectDatabase();
+  return new Promise((resolve, reject) => {
     const isProd = process.env.NODE_ENV === 'production';
     const distDir = path.resolve(process.cwd(), 'dist');
 
@@ -59,7 +64,7 @@ function startServer(callback) {
           app.use(vite.middlewares);
           listen();
         })
-        .catch(callback);
+        .catch(reject);
     } else {
       if (fs.existsSync(distDir)) {
         app.use(express.static(distDir));
@@ -77,21 +82,31 @@ function startServer(callback) {
       const server = app.listen(PORT, '0.0.0.0', () => {
         listening = true;
         console.log(`Bean & Byte server listening on http://localhost:${PORT}`);
-        callback(null, server);
+        resolve(server);
       });
       server.on('error', (err) => {
         if (listening) {
           console.error('Bean & Byte server error:', err);
         } else {
-          callback(err);
+          reject(err);
         }
       });
     }
   });
 }
 
-startServer((err) => {
-  if (!err) return;
-  console.error('Failed to start Bean & Byte server:', err);
-  process.exitCode = 1;
+startServer()
+  .catch(async (err) => {
+    console.error('Failed to start Bean & Byte server:', err.message);
+    await disconnectDatabase();
+    process.exitCode = 1;
+  });
+
+process.once('SIGINT', async () => {
+  await disconnectDatabase();
+  process.exit(0);
+});
+process.once('SIGTERM', async () => {
+  await disconnectDatabase();
+  process.exit(0);
 });

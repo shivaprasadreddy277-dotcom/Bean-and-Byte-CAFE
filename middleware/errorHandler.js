@@ -29,6 +29,17 @@ export function errorHandler(err, _req, res, _next) {
     return;
   }
 
+  if (
+    err.name === 'MongoServerSelectionError' ||
+    err.name === 'MongoNetworkError' ||
+    err.name === 'MongooseServerSelectionError' ||
+    (typeof err.code === 'string' &&
+      ['ECONNREFUSED', 'ETIMEDOUT', 'ECONNRESET'].includes(err.code))
+  ) {
+    sendError(res, 503, 'MongoDB is unavailable. Check the database connection and try again.');
+    return;
+  }
+
   // Malformed JSON body
   if (err instanceof SyntaxError && 'body' in err) {
     sendError(res, 400, 'Malformed JSON request payload.');

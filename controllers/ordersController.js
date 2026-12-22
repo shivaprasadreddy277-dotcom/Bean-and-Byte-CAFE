@@ -1,223 +1,135 @@
 import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import { validationResult } from 'express-validator';
-import { Drink } from '../models/Drink.js';
+import { MenuItem } from '../models/MenuItem.js';
 import { Order } from '../models/Order.js';
-import { isUsingMongo } from '../utils/db.js';
-import { memoryStore } from '../utils/memoryStore.js';
+import { PosTransaction } from '../models/PosTransaction.js';
 import { sendError, sendSuccess } from '../utils/response.js';
-import { recordPosTransaction } from '../utils/sqlite.js';
+import { calculateOrderPricing, OrderPricingError } from '../utils/orderPricing.js';
 
-const MILK_UPCHARGE = {
-  'Whole Milk': 0,
-  'Skim Milk': 0,
-  'No Milk': 0,
-  'Oat Milk': 60,
-  'Almond Milk': 60,
-  'Coconut Milk': 60,
-};
-
-const EXTRA_SHOT_PRICE = 80;
-const SYRUP_PRICE = 45;
+const VALID_STATUSES = ['Pending', 'Confirmed', 'Preparing', 'Ready', 'Completed', 'Cancelled'];
 
 function handleValidation(req, res) {
   const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    sendError(res, 400, errors.array()[0].msg, errors.array());
-    return false;
-  }
-  return true;
+  if (errors.isEmpty()) return true;
+  sendError(res, 400, errors.array()[0].msg, errors.array());
+  return false;
 }
 
-function generateOrderNumber() {
-  const suffix = crypto.randomInt(1050, 9999);
-  return `BB-${suffix}`;
+function orderNumber() {
+  return `BB-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 }
 
-function findDrink(id, callback) {
-  if (isUsingMongo()) {
-    Drink.findById(id)
-      .then((drink) => callback(null, drink))
-      .catch(callback);
-    return;
-  }
-
-  try {
-    callback(null, memoryStore.findDrinkById(id));
-  } catch (err) {
-    callback(err);
-  }
-}
-
-function verifyOrderItems(items, index, verifiedItems, total, res, callback) {
-  if (index >= items.length) {
-    callback(null, { verifiedItems, total });
-    return;
-  }
-
-  const reqItem = items[index];
-  findDrink(String(reqItem.drinkId), (err, drink) => {
-    if (err) {
-      callback(err);
-      return;
-    }
-    if (!drink) {
-      sendError(res, 404, 'One or more selected drinks are no longer available.');
-      return;
-    }
-    if (!drink.inStock) {
-      sendError(res, 400, `${drink.name} is currently out of stock.`);
-      return;
-    }
-
-    const milk = reqItem.customizations?.milk ?? 'Whole Milk';
-    const extraShot = Boolean(reqItem.customizations?.extraShot);
-    const syrups = Array.isArray(reqItem.customizations?.syrups)
-      ? reqItem.customizations.syrups.map((s) => String(s).trim()).filter(Boolean).slice(0, 4)
-      : [];
-    const qty = Math.max(1, Math.min(20, Math.floor(Number(reqItem.quantity))));
-
-    const milkFee = MILK_UPCHARGE[milk] ?? 0;
-    const shotFee = extraShot ? EXTRA_SHOT_PRICE : 0;
-    const syrupFee = syrups.length * SYRUP_PRICE;
-    const unitPrice = Number((drink.price + milkFee + shotFee + syrupFee).toFixed(2));
-
-    verifiedItems.push({
-      drink: String(drink._id),
-      name: drink.name,
-      quantity: qty,
-      unitPrice,
-      customizations: { milk, extraShot, syrups },
-    });
-
-    verifyOrderItems(items, index + 1, verifiedItems, total + unitPrice * qty, res, callback);
-  });
-}
-
-export function createOrder(req, res, next) {
+export async function createOrder(req, res, next) {
   if (!handleValidation(req, res)) return;
-  if (!req.user) {
-    sendError(res, 401, 'Authentication required to place an order.');
-    return;
-  }
-
-  const { items, notes, paymentMethod } = req.body;
-  verifyOrderItems(items, 0, [], 0, res, (err, result) => {
-    if (err) {
-      next(err);
+  try {
+    const requestedItems = req.body.items;
+    if (!Array.isArray(requestedItems) || requestedItems.length === 0 || requestedItems.length > 30) {
+      sendError(res, 400, 'An order must contain between 1 and 30 menu items.');
       return;
     }
-    if (!result) return;
-
-    const totalPrice = Number(result.total.toFixed(2));
-    const orderNumber = generateOrderNumber();
-    const orderPayload = {
-      orderNumber,
-      user: req.user.id,
-      customerName: req.user.name,
-      items: result.verifiedItems,
-      totalPrice,
-      status: 'Pending',
-      notes: typeof notes === 'string' ? notes.trim().slice(0, 200) : '',
-    };
-
-    const finishOrder = (orderErr, created) => {
-      if (orderErr) {
-        next(orderErr);
+    const ids = requestedItems.map((item) => String(item.menuItemId || item.drinkId || ''));
+    if (ids.some((id) => !mongoose.isValidObjectId(id))) {
+      sendError(res, 400, 'Each order item must reference a valid menu item.');
+      return;
+    }
+    const menuItems = await MenuItem.find({ _id: { $in: ids } });
+    let orderPricing;
+    try {
+      orderPricing = calculateOrderPricing(requestedItems, menuItems);
+    } catch (error) {
+      if (error instanceof OrderPricingError) {
+        sendError(res, 400, error.message);
         return;
       }
+      throw error;
+    }
 
-      recordPosTransaction(
-        {
-          orderRef: orderNumber,
-          customerName: req.user.name,
-          amount: totalPrice,
-          paymentMethod:
-            paymentMethod === 'Cash' || paymentMethod === 'Mobile' ? paymentMethod : 'Card',
-        },
-        (ledgerErr) => {
-          if (ledgerErr) {
-            next(ledgerErr);
-            return;
-          }
-          sendSuccess(res, 201, created, `Order ${orderNumber} placed successfully.`);
-        }
-      );
-    };
-
-    if (isUsingMongo()) {
-      Order.create(orderPayload)
-        .then((created) => finishOrder(null, created))
-        .catch(finishOrder);
+    const taxRate = process.env.SALES_TAX_RATE ? Number(process.env.SALES_TAX_RATE) : 0;
+    if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 0.3) {
+      sendError(res, 500, 'SALES_TAX_RATE must be between 0 and 0.3.');
       return;
     }
+    const subtotal = orderPricing.subtotal;
+    const tax = Number((subtotal * taxRate).toFixed(2));
+    const paymentMethod = req.body.paymentMethod === 'Mobile' ? 'UPI' : req.body.paymentMethod;
+    if (!['Cash', 'Card', 'UPI'].includes(paymentMethod)) {
+      sendError(res, 400, 'Select Cash, Card, or UPI as the payment method.');
+      return;
+    }
+    const order = await Order.create({
+      orderNumber: orderNumber(),
+      customer: req.user.id,
+      customerName: req.user.name,
+      items: orderPricing.items,
+      subtotal,
+      tax,
+      totalAmount: Number((subtotal + tax).toFixed(2)),
+      paymentMethod,
+      paymentStatus: paymentMethod === 'Cash' ? 'Unpaid' : 'Demo - not processed',
+      status: 'Pending',
+      notes: typeof req.body.notes === 'string' ? req.body.notes.trim().slice(0, 200) : '',
+    });
 
     try {
-      finishOrder(null, memoryStore.createOrder(orderPayload));
-    } catch (createErr) {
-      finishOrder(createErr);
+      await PosTransaction.create({
+        order: order._id,
+        orderNumber: order.orderNumber,
+        customerName: order.customerName,
+        amount: order.totalAmount,
+        paymentMethod,
+        paymentStatus: order.paymentStatus,
+      });
+    } catch (error) {
+      await Order.deleteOne({ _id: order._id });
+      throw error;
     }
-  });
+    sendSuccess(res, 201, order, `Order ${order.orderNumber} placed successfully.`);
+  } catch (error) {
+    next(error);
+  }
 }
 
-export function getMyOrders(req, res, next) {
-  if (!req.user) {
-    sendError(res, 401, 'Authentication required.');
-    return;
+export async function getMyOrders(req, res, next) {
+  try {
+    const orders = await Order.find({ customer: req.user.id }).sort({ createdAt: -1 });
+    sendSuccess(res, 200, orders, 'Your orders retrieved successfully.');
+  } catch (error) {
+    next(error);
   }
-
-  if (isUsingMongo()) {
-    Order.find({ user: req.user.id })
-      .sort({ createdAt: -1 })
-      .then((orders) => sendSuccess(res, 200, orders, 'Your orders retrieved successfully.'))
-      .catch(next);
-    return;
-  }
-  sendSuccess(
-    res,
-    200,
-    memoryStore.findOrders({ userId: req.user.id }),
-    'Your orders retrieved successfully.'
-  );
 }
 
-export function getAllOrders(req, res, next) {
-  const statusParam = typeof req.query.status === 'string' ? req.query.status.trim() : undefined;
-  const validStatuses = ['Pending', 'Brewing', 'Ready', 'Completed'];
-  const status = validStatuses.includes(statusParam) ? statusParam : undefined;
-
-  if (isUsingMongo()) {
-    Order.find(status ? { status } : {})
-      .sort({ createdAt: -1 })
-      .then((orders) => sendSuccess(res, 200, orders, 'All orders retrieved successfully.'))
-      .catch(next);
-    return;
+export async function getAllOrders(req, res, next) {
+  try {
+    const filter = {};
+    if (req.query.status && req.query.status !== 'All') {
+      if (!VALID_STATUSES.includes(req.query.status)) {
+        sendError(res, 400, 'Invalid order status filter.');
+        return;
+      }
+      filter.status = req.query.status;
+    }
+    const orders = await Order.find(filter).sort({ createdAt: -1 });
+    sendSuccess(res, 200, orders, 'Orders retrieved successfully.');
+  } catch (error) {
+    next(error);
   }
-  sendSuccess(res, 200, memoryStore.findOrders({ status }), 'All orders retrieved successfully.');
 }
 
-export function updateOrderStatus(req, res, next) {
+export async function updateOrderStatus(req, res, next) {
   if (!handleValidation(req, res)) return;
-
-  const id = String(req.params.id);
-  const { status } = req.body;
-  const finishUpdate = (updated) => {
-    if (!updated) {
+  try {
+    const order = await Order.findByIdAndUpdate(
+      req.params.id,
+      { status: req.body.status },
+      { new: true, runValidators: true }
+    );
+    if (!order) {
       sendError(res, 404, 'Order not found.');
       return;
     }
-    sendSuccess(res, 200, updated, `Order status updated to ${status}.`);
-  };
-
-  if (isUsingMongo()) {
-    Order.findByIdAndUpdate(id, { status }, { new: true, runValidators: true })
-      .then(finishUpdate)
-      .catch(next);
-    return;
-  }
-
-  try {
-    finishUpdate(memoryStore.updateOrderStatus(id, status));
-  } catch (err) {
-    next(err);
+    sendSuccess(res, 200, order, `Order status updated to ${order.status}.`);
+  } catch (error) {
+    next(error);
   }
 }

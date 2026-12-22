@@ -1,11 +1,15 @@
-import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
-
-const EPHEMERAL_FALLBACK = crypto.randomBytes(32).toString('hex');
 
 function getJwtSecret() {
   const envSecret = process.env.JWT_SECRET?.trim();
-  return envSecret && envSecret.length >= 16 ? envSecret : EPHEMERAL_FALLBACK;
+  if (!envSecret || envSecret.length < 32) {
+    throw new Error('JWT_SECRET must be configured with at least 32 characters.');
+  }
+  return envSecret;
+}
+
+export function validateJwtSecret() {
+  getJwtSecret();
 }
 
 export function signAuthToken(payload) {

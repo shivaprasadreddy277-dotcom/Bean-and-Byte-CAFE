@@ -5,6 +5,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -13,14 +14,17 @@ import { DRINK_CATEGORIES, formatINR, formatINRExact } from '../constants.js';
 
 const STATUS_STYLE = {
   Pending: 'bg-[#FEF3C7] text-[#92400E]',
-  Brewing: 'bg-[#DBEAFE] text-[#1E40AF]',
+  Confirmed: 'bg-[#DBEAFE] text-[#1E40AF]',
+  Preparing: 'bg-[#DBEAFE] text-[#1E40AF]',
   Ready: 'bg-[#DCFCE7] text-[#166534]',
   Completed: 'bg-[#F4F4F5] text-[#3F3F46]',
+  Cancelled: 'bg-[#FEE2E2] text-[#991B1B]',
 };
 
 const NEXT_STATUS = {
-  Pending: 'Brewing',
-  Brewing: 'Ready',
+  Pending: 'Confirmed',
+  Confirmed: 'Preparing',
+  Preparing: 'Ready',
   Ready: 'Completed',
 };
 
@@ -28,7 +32,7 @@ const EMPTY_FORM = {
   id: null,
   name: '',
   description: '',
-  category: 'Espresso',
+  category: 'Coffee & Beverages',
   price: '240',
   isIced: false,
   tags: '',
@@ -45,8 +49,11 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
   const [shiftLogs, setShiftLogs] = useState([]);
   const [selectedLog, setSelectedLog] = useState(null);
   const [queueFilter, setQueueFilter] = useState('All');
+  const [menuSearch, setMenuSearch] = useState('');
+  const [menuCategory, setMenuCategory] = useState('All');
   const [loading, setLoading] = useState(true);
   const [savingLog, setSavingLog] = useState(false);
+  const [shiftBusy, setShiftBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
 
@@ -133,6 +140,25 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
       setSavingLog(false);
       callback(null, res);
     });
+  };
+
+  const handleShiftToggle = () => {
+    setShiftBusy(true);
+    const activeShiftId = summary?.activeShift?.shiftId;
+    const finish = (error) => {
+      if (error) {
+        onToast(error instanceof Error ? error.message : 'Shift update failed.', 'error');
+        setShiftBusy(false);
+        return;
+      }
+      onToast(activeShiftId ? 'Shift closed.' : 'Shift started.', 'success');
+      loadDashboard(() => setShiftBusy(false));
+    };
+    if (activeShiftId) {
+      api.closeShift(token, activeShiftId, {}, finish);
+    } else {
+      api.startShift(token, { openingCash: 0 }, finish);
+    }
   };
 
   const handleExportGzip = (callback = () => {}) => {
@@ -266,6 +292,14 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
 
   const filteredOrders =
     queueFilter === 'All' ? orders : orders.filter((o) => o.status === queueFilter);
+  const filteredMenuItems = drinks.filter((item) => {
+    const matchesCategory = menuCategory === 'All' || item.category === menuCategory;
+    const query = menuSearch.trim().toLowerCase();
+    const matchesSearch = !query ||
+      item.name.toLowerCase().includes(query) ||
+      item.description.toLowerCase().includes(query);
+    return matchesCategory && matchesSearch;
+  });
 
   return (
     <section className="mx-auto max-w-6xl px-6 py-10">
@@ -300,17 +334,25 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
             <Download className="h-4 w-4" />
             <span>{exporting ? 'Compressing...' : 'Export Sales (.csv.gz)'}</span>
           </button>
+          <button
+            type="button"
+            onClick={handleShiftToggle}
+            disabled={shiftBusy || loading}
+            className="rounded-lg border border-[#E5E2DC] bg-white px-3.5 py-2 text-sm font-medium text-[#1C1917] disabled:opacity-60"
+          >
+            {shiftBusy ? 'Updating shift...' : summary?.activeShift?.shiftId ? 'Close Shift' : 'Start Shift'}
+          </button>
         </div>
       </div>
 
       {/* KPI Strip */}
       <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div className="rounded-xl border border-[#E5E2DC] bg-[#FFFFFF] p-5">
-          <p className="text-xs text-[#57534E]">Daily POS Revenue</p>
+          <p className="text-xs text-[#57534E]">Total Completed Sales</p>
           <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#1C1917]">
-            {formatINRExact(summary?.dailyRevenue ?? 0)}
+            {formatINRExact(summary?.totalSales ?? 0)}
           </p>
-          <p className="mt-1 text-xs text-[#78716C]">SQLite shift ledger (INR)</p>
+          <p className="mt-1 text-xs text-[#78716C]">Today: {formatINRExact(summary?.todaySales ?? 0)}</p>
         </div>
 
         <div className="rounded-xl border border-[#E5E2DC] bg-[#FFFFFF] p-5">
@@ -319,7 +361,7 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
             {summary?.totalOrders ?? orders.length}
           </p>
           <p className="mt-1 text-xs text-[#78716C]">
-            {summary?.posTransactionCount ?? 0} ledger entries
+            {summary?.completedOrders ?? 0} completed orders
           </p>
         </div>
 
@@ -329,8 +371,8 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
             {summary?.activeQueue ?? 0}
           </p>
           <p className="mt-1 text-xs text-[#78716C]">
-            {summary?.statusCounts.Pending ?? 0} pending · {summary?.statusCounts.Brewing ?? 0}{' '}
-            brewing
+            {summary?.statusCounts.Pending ?? 0} pending · {summary?.statusCounts.Preparing ?? 0}{' '}
+            preparing
           </p>
         </div>
 
@@ -370,7 +412,22 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
       {/* TAB 1: REPORTS & LEDGER */}
       {tab === 'overview' && (
         <div className="mt-6 space-y-8">
-          {/* Shift Summaries (SQLite INNER JOIN) */}
+          <div className="rounded-xl border border-[#E5E2DC] bg-white p-6">
+            <h3 className="text-base font-semibold text-[#1C1917]">Popular Menu Items</h3>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {(summary?.popularItems ?? []).map((item) => (
+                <div key={item.name} className="rounded-lg bg-[#FAF9F7] p-3">
+                  <p className="truncate text-sm font-medium text-[#1C1917]">{item.name}</p>
+                  <p className="mt-1 text-xs text-[#57534E]">{item.quantity} sold</p>
+                  <p className="text-xs text-[#57534E]">{formatINR(item.sales)}</p>
+                </div>
+              ))}
+              {(!summary?.popularItems || summary.popularItems.length === 0) && (
+                <p className="text-sm text-[#78716C]">Completed orders will populate this list.</p>
+              )}
+            </div>
+          </div>
+          {/* Shift summaries */}
           <div className="rounded-xl border border-[#E5E2DC] bg-[#FFFFFF] overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E2DC] px-6 py-4">
               <div>
@@ -378,7 +435,7 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
                   Daily Shift Summaries
                 </h3>
                 <p className="text-xs text-[#57534E]">
-                  Aggregated from SQLite shift logs joined with POS transactions (INR)
+                  Aggregated from MongoDB shift records and order transactions (INR)
                 </p>
               </div>
               <button
@@ -388,7 +445,7 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
                 className="inline-flex items-center gap-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F7] px-3.5 py-2 text-sm font-medium text-[#1C1917] transition-colors hover:bg-[#F2F0EC] disabled:opacity-60 whitespace-nowrap"
               >
                 <FileText className="h-4 w-4" />
-                <span>{savingLog ? 'Writing file...' : 'Save Shift Log (.txt)'}</span>
+                <span>{savingLog ? 'Saving...' : 'Save Shift Record'}</span>
               </button>
             </div>
 
@@ -448,12 +505,12 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
               <div className="border-b border-[#E5E2DC] px-6 py-4">
                 <h3 className="text-base font-semibold text-[#1C1917]">Saved Shift Reports</h3>
                 <p className="text-xs text-[#57534E]">
-                  Stored on disk with buffered async file writes
+                  Stored in MongoDB
                 </p>
               </div>
               {shiftLogs.length === 0 ? (
                 <div className="px-6 py-10 text-center text-sm text-[#57534E]">
-                  Click &ldquo;Save Shift Log (.txt)&rdquo; to archive today&rsquo;s shift summary.
+                  Save a shift record to keep an operations archive.
                 </div>
               ) : (
                 <ul className="divide-y divide-[#E5E2DC]">
@@ -546,7 +603,7 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
       {tab === 'queue' && (
         <div className="mt-6">
           <div className="flex flex-wrap items-center gap-2">
-            {['All', 'Pending', 'Brewing', 'Ready', 'Completed'].map((status) => (
+            {['All', 'Pending', 'Confirmed', 'Preparing', 'Ready', 'Completed', 'Cancelled'].map((status) => (
               <button
                 key={status}
                 type="button"
@@ -605,14 +662,16 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
                         {order.items.map((item, idx) => (
                           <li key={`${order._id}-${idx}`}>
                             <span className="font-medium text-[#1C1917]">
-                              {item.quantity}x {item.name}
+                              {item.quantity}x {item.productName ?? item.name}
                             </span>
                             <span className="ml-2 text-xs text-[#57534E]">
-                              {item.customizations.milk}
-                              {item.customizations.extraShot ? ', Extra shot' : ''}
-                              {item.customizations.syrups.length > 0
-                                ? `, ${item.customizations.syrups.join(', ')}`
-                                : ''}
+                              {Array.isArray(item.customizations)
+                                ? item.customizations.join(', ')
+                                : [
+                                    item.customizations?.milk,
+                                    item.customizations?.extraShot ? 'Extra shot' : '',
+                                    ...(item.customizations?.syrups ?? []),
+                                  ].filter(Boolean).join(', ')}
                             </span>
                           </li>
                         ))}
@@ -625,7 +684,7 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
 
                     <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E2DC] pt-4">
                       <div className="flex flex-wrap gap-1.5">
-                        {['Pending', 'Brewing', 'Ready', 'Completed'].map((st) => (
+                        {['Pending', 'Confirmed', 'Preparing', 'Ready', 'Completed', 'Cancelled'].map((st) => (
                           <button
                             key={st}
                             type="button"
@@ -668,7 +727,7 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
             <div>
               <h3 className="text-base font-semibold text-[#1C1917]">Catalog Items</h3>
               <p className="text-xs text-[#57534E]">
-                Add new offerings, edit pricing (INR) and availability, or remove retired drinks
+                Add café products, edit pricing and availability, or remove retired items.
               </p>
             </div>
             <button
@@ -677,24 +736,53 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
               className="inline-flex items-center gap-2 rounded-lg bg-[#6B4226] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#52321C] whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
-              <span>Add Drink</span>
+              <span>Add Menu Item</span>
             </button>
+          </div>
+
+          <div className="flex flex-wrap gap-3 border-b border-[#E5E2DC] px-6 py-4">
+            <label className="relative min-w-56 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#78716C]" />
+              <input
+                type="search"
+                value={menuSearch}
+                onChange={(event) => setMenuSearch(event.target.value)}
+                placeholder="Search menu items"
+                aria-label="Search menu items"
+                className="w-full rounded-lg border border-[#E5E2DC] py-2 pl-9 pr-3 text-sm focus:border-[#6B4226] focus:outline-none"
+              />
+            </label>
+            <select
+              aria-label="Filter menu category"
+              value={menuCategory}
+              onChange={(event) => setMenuCategory(event.target.value)}
+              className="rounded-lg border border-[#E5E2DC] bg-white px-3 py-2 text-sm"
+            >
+              <option value="All">All categories</option>
+              {DRINK_CATEGORIES.map((category) => <option key={category}>{category}</option>)}
+            </select>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-[#E5E2DC] bg-[#FAF9F7] text-xs font-medium text-[#57534E]">
                 <tr>
-                  <th className="px-6 py-3">Drink</th>
+                  <th className="px-6 py-3">Item</th>
                   <th className="px-6 py-3">Category</th>
-                  <th className="px-6 py-3">Temp</th>
                   <th className="px-6 py-3 text-right">Price (INR)</th>
                   <th className="px-6 py-3">Availability</th>
                   <th className="px-6 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E5E2DC]">
-                {drinks.map((drink) => (
+                {filteredMenuItems.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-10 text-center text-sm text-[#57534E]">
+                      No menu items match these filters.
+                    </td>
+                  </tr>
+                )}
+                {filteredMenuItems.map((drink) => (
                   <tr key={drink._id} className="hover:bg-[#FAF9F7]">
                     <td className="px-6 py-3.5">
                       <p className="font-medium text-[#1C1917]">{drink.name}</p>
@@ -703,9 +791,6 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
                       </p>
                     </td>
                     <td className="px-6 py-3.5 text-[#57534E]">{drink.category}</td>
-                    <td className="px-6 py-3.5 text-[#57534E]">
-                      {drink.isIced ? 'Iced' : 'Hot'}
-                    </td>
                     <td className="px-6 py-3.5 text-right font-mono tabular-nums text-[#1C1917]">
                       {formatINR(drink.price)}
                     </td>
@@ -764,7 +849,7 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
           <div className="animate-fade-up max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[#E5E2DC] bg-[#FFFFFF] p-6 shadow-xl">
             <div className="flex items-center justify-between gap-4 border-b border-[#E5E2DC] pb-4">
               <h3 id="drink-editor-title" className="font-display text-2xl font-medium text-[#1C1917]">
-                {form.id ? 'Edit Drink' : 'Add New Drink'}
+                {form.id ? 'Edit Menu Item' : 'Add Menu Item'}
               </h3>
               <button
                 type="button"
@@ -818,8 +903,8 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
                     id="drink-price"
                     type="number"
                     step="1"
-                    min="20"
-                    max="10000"
+                    min="1"
+                    max="100000"
                     required
                     value={form.price}
                     onChange={(e) => setForm({ ...form, price: e.target.value })}
@@ -842,36 +927,51 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="drink-notes" className="block text-sm font-medium text-[#1C1917]">
-                    Tasting notes
-                  </label>
-                  <input
-                    id="drink-notes"
-                    type="text"
-                    value={form.tastingNotes}
-                    onChange={(e) => setForm({ ...form, tastingNotes: e.target.value })}
-                    placeholder="Cocoa, hazelnut, honey"
-                    className="mt-1 w-full rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm focus:border-[#6B4226] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="drink-size" className="block text-sm font-medium text-[#1C1917]">
-                    Size (oz)
-                  </label>
-                  <input
-                    id="drink-size"
-                    type="number"
-                    min="2"
-                    max="32"
-                    value={form.sizeOz}
-                    onChange={(e) => setForm({ ...form, sizeOz: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E5E2DC] px-3 py-2 font-mono text-sm tabular-nums focus:border-[#6B4226] focus:outline-none"
-                  />
-                </div>
+              <div>
+                <label htmlFor="drink-image" className="block text-sm font-medium text-[#1C1917]">
+                  Product image URL (optional)
+                </label>
+                <input
+                  id="drink-image"
+                  type="text"
+                  value={form.imageUrl}
+                  onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                  placeholder="https://example.com/product.jpg"
+                  className="mt-1 w-full rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm focus:border-[#6B4226] focus:outline-none"
+                />
               </div>
+
+              {['Coffee & Beverages', 'Tea & Hot Drinks', 'Milkshakes & Juices'].includes(form.category) && (
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="drink-notes" className="block text-sm font-medium text-[#1C1917]">
+                      Tasting notes
+                    </label>
+                    <input
+                      id="drink-notes"
+                      type="text"
+                      value={form.tastingNotes}
+                      onChange={(e) => setForm({ ...form, tastingNotes: e.target.value })}
+                      placeholder="Cocoa, hazelnut, honey"
+                      className="mt-1 w-full rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm focus:border-[#6B4226] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="drink-size" className="block text-sm font-medium text-[#1C1917]">
+                      Size (oz)
+                    </label>
+                    <input
+                      id="drink-size"
+                      type="number"
+                      min="1"
+                      max="64"
+                      value={form.sizeOz}
+                      onChange={(e) => setForm({ ...form, sizeOz: e.target.value })}
+                      className="mt-1 w-full rounded-lg border border-[#E5E2DC] px-3 py-2 font-mono text-sm tabular-nums focus:border-[#6B4226] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label htmlFor="drink-tags" className="block text-sm font-medium text-[#1C1917]">
@@ -888,15 +988,17 @@ export function ManagerDashboard({ token, drinks, onDrinksChanged, onToast }) {
               </div>
 
               <div className="flex items-center gap-6 pt-1">
-                <label className="inline-flex items-center gap-2 text-sm text-[#1C1917]">
-                  <input
-                    type="checkbox"
-                    checked={form.isIced}
-                    onChange={(e) => setForm({ ...form, isIced: e.target.checked })}
-                    className="h-4 w-4 rounded border-[#E5E2DC] accent-[#6B4226]"
-                  />
-                  Served iced
-                </label>
+                {['Coffee & Beverages', 'Tea & Hot Drinks', 'Milkshakes & Juices'].includes(form.category) && (
+                  <label className="inline-flex items-center gap-2 text-sm text-[#1C1917]">
+                    <input
+                      type="checkbox"
+                      checked={form.isIced}
+                      onChange={(e) => setForm({ ...form, isIced: e.target.checked })}
+                      className="h-4 w-4 rounded border-[#E5E2DC] accent-[#6B4226]"
+                    />
+                    Served iced
+                  </label>
+                )}
                 <label className="inline-flex items-center gap-2 text-sm text-[#1C1917]">
                   <input
                     type="checkbox"

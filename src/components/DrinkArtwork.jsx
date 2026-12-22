@@ -1,15 +1,28 @@
-import { useState } from 'react';
-
+import { useEffect, useState } from 'react';
 const CATEGORY_PALETTE = {
-  Espresso: { bg: '#EDE9E3', stroke: '#3B2B22', accent: '#6B4226' },
-  'Cold Coffee': { bg: '#E9ECEF', stroke: '#2C3035', accent: '#5C4033' },
-  'Pour-Over': { bg: '#F0EBE3', stroke: '#3F2E21', accent: '#8A5A3B' },
-  'Tea & Matcha': { bg: '#EBF0E8', stroke: '#2F3E2E', accent: '#556B4E' },
-  Seasonal: { bg: '#F2EAE4', stroke: '#462C20', accent: '#8C4A2B' },
+  'Coffee & Beverages': { bg: '#EDE9E3', stroke: '#3B2B22', accent: '#6B4226' },
+  'Tea & Hot Drinks': { bg: '#EBF0E8', stroke: '#2F3E2E', accent: '#556B4E' },
+  'Milkshakes & Juices': { bg: '#F7EAE5', stroke: '#6B4226', accent: '#C56A4A' },
+  'Burgers & Sandwiches': { bg: '#F1E9DD', stroke: '#503A28', accent: '#A56835' },
+  'Pizza & Pasta': { bg: '#F7E8DE', stroke: '#603A2A', accent: '#C85736' },
+  'Snacks & Sides': { bg: '#EEECE4', stroke: '#4C4739', accent: '#9B844D' },
+  'Cakes & Desserts': { bg: '#F4E8EB', stroke: '#5B3846', accent: '#A85D73' },
 };
 
 function VesselSvg({ category, isIced }) {
-  const palette = CATEGORY_PALETTE[category] ?? CATEGORY_PALETTE.Espresso;
+  const palette = CATEGORY_PALETTE[category] ?? CATEGORY_PALETTE['Coffee & Beverages'];
+
+  if (['Burgers & Sandwiches', 'Pizza & Pasta', 'Snacks & Sides', 'Cakes & Desserts'].includes(category)) {
+    return (
+      <svg viewBox="0 0 120 100" className="h-24 w-24" fill="none" aria-hidden="true">
+        <ellipse cx="60" cy="58" rx="38" ry="25" stroke={palette.stroke} strokeWidth="2" />
+        <ellipse cx="60" cy="58" rx="28" ry="16" fill={palette.accent} fillOpacity="0.28" />
+        <path d="M37 58H83M60 42V74" stroke={palette.stroke} strokeWidth="1.5" strokeLinecap="round" />
+        <circle cx="49" cy="53" r="3" fill={palette.accent} />
+        <circle cx="68" cy="63" r="3" fill={palette.accent} />
+      </svg>
+    );
+  }
 
   if (category === 'Pour-Over') {
     return (
@@ -117,15 +130,18 @@ function VesselSvg({ category, isIced }) {
 
 export function DrinkArtwork({ drink, className = '' }) {
   const [failed, setFailed] = useState(false);
-  const palette = CATEGORY_PALETTE[drink.category] ?? CATEGORY_PALETTE.Espresso;
+  const palette = CATEGORY_PALETTE[drink.category] ?? CATEGORY_PALETTE['Coffee & Beverages'];
+  const image = drink.imageUrl || drink.image;
 
-  const hasValidImage = Boolean(drink.imageUrl && drink.imageUrl.trim().length > 0 && !failed);
+  useEffect(() => setFailed(false), [drink._id, image]);
+
+  const hasValidImage = Boolean(image && image.trim().length > 0 && !failed);
 
   if (hasValidImage) {
     return (
       <div className={`relative aspect-[4/3] w-full overflow-hidden bg-[#F2F0EC] ${className}`}>
         <img
-          src={drink.imageUrl}
+          src={image}
           alt={drink.name}
           referrerPolicy="no-referrer"
           loading="lazy"

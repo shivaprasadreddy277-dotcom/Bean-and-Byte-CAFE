@@ -21,7 +21,7 @@ const userSchema = new mongoose.Schema(
     password: {
       type: String,
       required: [true, 'Password is required'],
-      minlength: [6, 'Password must be at least 6 characters'],
+      minlength: [8, 'Password must be at least 8 characters'],
       select: false,
     },
     role: {
@@ -38,23 +38,13 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-userSchema.pre('save', function preSave(next) {
-  if (!this.isModified('password')) {
-    next();
-    return;
-  }
-  bcrypt.genSalt(10, (saltError, salt) => {
-    if (saltError) return next(saltError);
-    bcrypt.hash(this.password, salt, (hashError, hashedPassword) => {
-      if (hashError) return next(hashError);
-      this.password = hashedPassword;
-      next();
-    });
-  });
+userSchema.pre('save', async function hashPassword() {
+  if (!this.isModified('password')) return;
+  this.password = await bcrypt.hash(this.password, 12);
 });
 
-userSchema.methods.comparePassword = function comparePassword(candidatePassword, callback) {
-  bcrypt.compare(candidatePassword, this.password, callback);
+userSchema.methods.comparePassword = function comparePassword(candidatePassword) {
+  return bcrypt.compare(candidatePassword, this.password);
 };
 
 export const User = mongoose.models.User || mongoose.model('User', userSchema);
